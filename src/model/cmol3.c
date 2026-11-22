@@ -61,9 +61,9 @@ typedef struct mol3_vargs {
     argsYKWModel_t ykw_m[3];
     argsYKWModelDy_t ykw_d[3];
     ykw_pot_ctx_t ykw_c[3];
-    argsEFTModel_t eft_m[3];
+    argsEFTModel_t eft_m[3][MOL3_ISO_K];
     argsEFTModelDy_t eft_d[3];
-    eft_pot_ctx_t eft_c[3];
+    eft_pot_ctx_t eft_c[3][MOL3_ISO_K];
     argsHALModel_t hal_m[3][MOL3_ISO_K];
     argsHALModelDy_t hal_d[3];
     hal_pot_ctx_t hal_c[3][MOL3_ISO_K];
@@ -542,8 +542,8 @@ static double mol3_pair_kss(const argsInput_t *input, int p)
 }
 
 /* OBESTAT: one radial kernel per pair isospin, because π/ρ carry ⟨τ·τ⟩.
- * HALQCD: one projected table per t_ij. An unlabelled file is kept only
- * when that pair has a single t_ij. YUKAWA and EFTCONT share one kernel. */
+ * HALQCD and EFTCONT: one projected channel per t_ij. An unlabelled file
+ * is kept only when that pair has a single t_ij. YUKAWA shares one kernel. */
 static void mol3_load_pairs(const argsInput_t *input, mol3_vargs_t *varg)
 {
     for (int p = 0; p < 3; p++) {
@@ -552,12 +552,16 @@ static void mol3_load_pairs(const argsInput_t *input, mol3_vargs_t *varg)
         model_type_t kind = input->mol3_pairs[p].model;
 
         argsHALSet_t hal_set;
+        argsEFTSet_t eft_set = {0};
         mol3_pair_mass(input, p, &mi, &mj);
         kss = mol3_pair_kss(input, p);
         varg->has_vt[p] = 0;
         varg->n_tp[p] = 0;
         if (kind == MODEL_HALQCD) {
             argsHALSet_from(input, p, &hal_set);
+        }
+        if (kind == MODEL_EFTCONT) {
+            argsEFTSet_from(input, p, &eft_set);
         }
 
         if (kind == MODEL_YUKAWA) {
@@ -571,12 +575,9 @@ static void mol3_load_pairs(const argsInput_t *input, mol3_vargs_t *varg)
             varg->has_vt[p] = 0;
         }
         else if (kind == MODEL_EFTCONT) {
-            varg->eft_m[p] = argsEFTModel_from(input, p);
             varg->eft_d[p].mi = mi;
             varg->eft_d[p].mj = mj;
             varg->eft_d[p].OCent = 1.0;
-            varg->eft_c[p].model = &varg->eft_m[p];
-            varg->eft_c[p].dyn = &varg->eft_d[p];
             varg->has_vt[p] = 0;
         }
         else if (kind == MODEL_HALQCD) {
@@ -614,10 +615,15 @@ static void mol3_load_pairs(const argsInput_t *input, mol3_vargs_t *varg)
                 varg->ker[p][k].ctx = &varg->ykw_c[p];
             }
             else if (kind == MODEL_EFTCONT) {
+                argsEFTModel_pick(&eft_set, tij, varg->n_tp[p] == 0, &varg->eft_m[p][k]);
+                varg->eft_c[p][k].model = &varg->eft_m[p][k];
+                varg->eft_c[p][k].dyn = &varg->eft_d[p];
                 varg->ker[p][k].vc = EFTVc;
                 varg->ker[p][k].vss = NULL;
                 varg->ker[p][k].vt = NULL;
-                varg->ker[p][k].ctx = &varg->eft_c[p];
+                varg->ker[p][k].ctx = &varg->eft_c[p][k];
+                printf("    EFTCONT t_ij=%.4g Ca=%.6f MeV Rc=%.6f fm\n",
+                    tij, varg->eft_m[p][k].Ca, varg->eft_m[p][k].Rc);
             }
             else if (kind == MODEL_HALQCD) {
                 argsHALModel_pick(&hal_set, tij, varg->n_tp[p] == 0, &varg->hal_m[p][k]);

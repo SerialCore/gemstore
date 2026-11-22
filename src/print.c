@@ -272,9 +272,18 @@ void print_input_parameters(const argsInput_t *input)
                 }
             }
             else if (input->mol3_pairs[p].model == MODEL_EFTCONT) {
-                argsEFTModel_t args_model = argsEFTModel_from(input, p);
-                printf("    Ca:                      %-46.6f MeV\n", args_model.Ca);
-                printf("    Rc:                      %-46.6f fm\n", args_model.Rc);
+                argsEFTSet_t set;
+                argsEFTSet_from(input, p, &set);
+                for (int i = 0; i < set.n; i++) {
+                    if (set.tagged) {
+                        printf("    t_ij=%-6.4g Ca, Rc:        %.6f MeV, %.6f fm\n",
+                            set.tij[i], set.ch[i].Ca, set.ch[i].Rc);
+                    }
+                    else {
+                        printf("    Ca:                      %-46.6f MeV\n", set.ch[i].Ca);
+                        printf("    Rc:                      %-46.6f fm\n", set.ch[i].Rc);
+                    }
+                }
             }
             else if (input->mol3_pairs[p].model == MODEL_HALQCD) {
                 argsHALSet_t set;

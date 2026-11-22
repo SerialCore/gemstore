@@ -939,19 +939,29 @@ int write_mol3_pot(const argsInput_t *input)
             }
         }
         else if (input->mol3_pairs[p].model == MODEL_EFTCONT) {
-            argsEFTModel_t model = argsEFTModel_from(input, p);
-            argsEFTModelDy_t dyn = {0};
-            eft_pot_ctx_t ctx;
+            argsEFTSet_t set;
+            argsEFTSet_from(input, p, &set);
+            fprintf(pf, "# V = -Ca exp(-(r/Rc)^2). Vss = Vt = 0.\n");
+            for (int i = 0; i < set.n; i++) {
+                argsEFTModelDy_t dyn = {0};
+                eft_pot_ctx_t ctx;
 
-            dyn.OCent = 1.0;
-            ctx.model = &model;
-            ctx.dyn = &dyn;
-            fprintf(pf, "# V = -Ca exp(-(r/Rc)^2), Ca = %.6f MeV, Rc = %.6f fm\n",
-                model.Ca, model.Rc);
-            for (double r = rmin; r <= rmax; r += dr) {
-                double vc = EFTVc(r * GEMSTORE_FM, &ctx);
+                dyn.OCent = 1.0;
+                ctx.model = &set.ch[i];
+                ctx.dyn = &dyn;
+                if (set.tagged) {
+                    fprintf(pf, "# t_ij=%.4g  Ca = %.6f MeV  Rc = %.6f fm\n",
+                        set.tij[i], set.ch[i].Ca, set.ch[i].Rc);
+                }
+                else {
+                    fprintf(pf, "# Ca = %.6f MeV  Rc = %.6f fm\n", set.ch[i].Ca, set.ch[i].Rc);
+                }
+                for (double r = rmin; r <= rmax; r += dr) {
+                    double vc = EFTVc(r * GEMSTORE_FM, &ctx);
 
-                fprintf(pf, "%.8f    %.8e    %.8e    %.8e    %.8e\n", r, vc, 0.0, 0.0, vc);
+                    fprintf(pf, "%.8f    %.8e    %.8e    %.8e    %.8e\n", r, vc, 0.0, 0.0, vc);
+                }
+                fprintf(pf, "\n");
             }
         }
         else if (input->mol3_pairs[p].model == MODEL_HALQCD) {

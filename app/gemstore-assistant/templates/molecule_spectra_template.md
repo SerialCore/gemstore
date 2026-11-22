@@ -150,7 +150,7 @@ CLI prints `Mass`, `Ebind = Mass − (m1+m2)`, `RMS`. Negative `Ebind` with RMS 
 - CLI `Ebind = Mass − (m1+m2+m3)` and three pair RMS. Bound only if `Ebind < 0` and RMS is clearly below `rmax`.
 - `"print":{"pot":"true"}` writes three pair blocks in `<project>.pot.dat`.
 - Run from `test/Spectra-Molecule3/` so relative pair files resolve. Use a distinct `project` per scan.
-- A nested pair may be `YUKAWA`, `EFTCONT`, or `HALQCD` instead of `OBESTAT`. Those models do not take `cc`, `eta`, or `iso`. `YUKAWA_MT13` needs no file. `YUKAWA_CUSTOM` uses the same `terms` file as two-body Yukawa. Example: `test/Spectra-Yukawa/nnn_yukawa.json`. `EFTCONT_CUSTOM` uses `Ca` and `Rc`. Example: `test/Spectra-EFT/`. `HALQCD_CUSTOM` uses `V0`, `Vsig`, and `VT`, or one such object per \(t_{ij}\). Example: `test/Spectra-HALQCD/`. Each recoupled \(t_{ij}\) loads its own block.
+- A nested pair may be `YUKAWA`, `EFTCONT`, or `HALQCD` instead of `OBESTAT`. Those models do not take `cc`, `eta`, or `iso`. `YUKAWA_MT13` needs no file. `YUKAWA_CUSTOM` uses the same `terms` file as two-body Yukawa. Example: `test/Spectra-Yukawa/nnn_yukawa.json`. `EFTCONT_CUSTOM` uses `Ca` and `Rc`, or one such object per \(t_{ij}\). Example: `test/Spectra-EFT/`. `HALQCD_CUSTOM` uses `V0`, `Vsig`, and `VT`, or one such object per \(t_{ij}\). Example: `test/Spectra-HALQCD/`. Each recoupled \(t_{ij}\) loads its own block.
 
 ## Yukawa (`YUKAWA`)
 
@@ -184,7 +184,9 @@ Leading-order coordinate-space contact of arXiv:2610.28021, Eq. (40). One-pion e
 V(r)=-C_a\exp\bigl[-(r/R_c)^2\bigr].
 \]
 
-`Ca` is in MeV and `Rc` in fm. \(C_a<0\) is repulsion. There is no spin-spin or tensor piece, so partial waves do not mix. The parameter file is already one projected channel: \(I=1\) \(DD\) and \(I=0\) \(\Lambda_c\Lambda_c\) are different files, not an isospin factor inside \(V(r)\). Do not write OBE `cc`, `eta`, or `iso` for this kernel. Identical \(I=1/2\) legs write `I` (`DD` uses `1`). `t1`,`t2` are required; two identical \(I=0\) baryons set them to `0` so the \(^1S_0\) state is kept.
+`Ca` is in MeV and `Rc` in fm. \(C_a<0\) is repulsion. There is no spin-spin or tensor piece, so partial waves do not mix. There is no isospin factor inside \(V(r)\): \(I=1\) \(DD\) and \(I=0\) \(\Lambda_c\Lambda_c\) are different channels, not a \(\langle\tau\cdot\tau\rangle\) multiplier. Do not write OBE `cc`, `eta`, or `iso` for this kernel. Identical \(I=1/2\) legs write `I` (`DD` uses `1`). `t1`,`t2` are required; two identical \(I=0\) baryons set them to `0` so the \(^1S_0\) state is kept.
+
+One unlabelled channel is the two-body file, and a three-body pair that has only one \(t_{ij}\). When a three-body pair has several \(t_{ij}\), key each contact by that value. The \(t_{ij}=0\) block is used only on that pair isospin.
 
 ```json
 {
@@ -192,7 +194,16 @@ V(r)=-C_a\exp\bigl[-(r/R_c)^2\bigr].
 }
 ```
 
-Yuan–Liu Table I central values are `test/Spectra-EFT/`: \(DD\) uses \(C_a=-14.652\) MeV, \(R_c=1.0\) fm and \(m=1.86725\) GeV (\(\mu=933.625\) MeV); \(\Lambda_c\Lambda_c\) uses \(C_a=-201.259\) MeV, \(R_c=0.4\) fm and the lattice mass \(m=2.413\) GeV (\(\mu=1206.5\) MeV). Both contacts are repulsive. This driver is a GEM spectrum. The scattering length is `task` `SCATTER`, in `test/ScatterTask/`.
+```json
+{
+  "param": {
+    "0": { "Ca": -14.652, "Rc": 1.0 },
+    "1": { "Ca": -40.0, "Rc": 1.0 }
+  }
+}
+```
+
+Yuan–Liu Table I central values are `test/Spectra-EFT/`: \(DD\) uses \(C_a=-14.652\) MeV, \(R_c=1.0\) fm and \(m=1.86725\) GeV (\(\mu=933.625\) MeV); \(\Lambda_c\Lambda_c\) uses \(C_a=-201.259\) MeV, \(R_c=0.4\) fm and the lattice mass \(m=2.413\) GeV (\(\mu=1206.5\) MeV). Both contacts are repulsive. `ddd_eft.json` repeats that \(DD\) contact on \(t_{ij}=0\) and \(t_{ij}=1\). `ddd_eft_iso.json` gives those two channels different contacts. This driver is a GEM spectrum. The scattering length is `task` `SCATTER`, in `test/ScatterTask/`.
 
 ## HAL QCD (`HALQCD`)
 

@@ -858,13 +858,53 @@ void parse_param_YUKAWA(const char *filename, argsYKWModel_t *args_model)
     free(json_text);
 }
 
-void parse_param_EFTCONT(const char *filename, argsEFTModel_t *args_model)
+/* 1 if key is a t_ij label, 0 if it is Ca or Rc, -1 otherwise. */
+static int eft_key_tij(const char *key, double *tij)
+{
+    char *end = NULL;
+    double v;
+
+    if (key == NULL || key[0] == '\0'
+        || strcmp(key, "Ca") == 0 || strcmp(key, "Rc") == 0) {
+        return 0;
+    }
+    errno = 0;
+    v = strtod(key, &end);
+    if (end == key || end == NULL || *end != '\0' || errno != 0 || v < 0.0) {
+        return -1;
+    }
+    *tij = v;
+    return 1;
+}
+
+static void parse_eft_block(cJSON *block, argsEFTModel_t *model, const char *filename, const char *where)
+{
+    if (!cJSON_IsObject(block)) {
+        fprintf(stderr, "EFTCONT %s must be an object in %s\n", where, filename);
+        exit(1);
+    }
+    model->Ca = read_number_item(block, "Ca")->valuedouble;
+    model->Rc = read_number_item(block, "Rc")->valuedouble;
+    if (model->Rc <= 0.0) {
+        fprintf(stderr, "EFTCONT %s Rc must be positive in %s\n", where, filename);
+        exit(1);
+    }
+}
+
+void parse_param_EFTCONT(const char *filename, argsEFTSet_t *set)
 {
     char *json_text = read_input_file(filename);
     const char *parse_error = NULL;
     cJSON *root = cJSON_Parse(json_text);
     cJSON *param_json;
+    cJSON *item;
+    int has_flat = 0;
 
+    if (set == NULL) {
+        fprintf(stderr, "Error: parse_param_EFTCONT needs a parameter set.\n");
+        exit(1);
+    }
+    memset(set, 0, sizeof(*set));
     if (!root) {
         parse_error = cJSON_GetErrorPtr();
         fprintf(stderr, "Invalid EFTCONT parameter JSON in %s", filename);
@@ -875,13 +915,50 @@ void parse_param_EFTCONT(const char *filename, argsEFTModel_t *args_model)
     }
 
     param_json = read_object_item(root, "param");
-    args_model->Ca = read_number_item(param_json, "Ca")->valuedouble;
-    args_model->Rc = read_number_item(param_json, "Rc")->valuedouble;
-    if (args_model->Rc <= 0.0) {
-        fprintf(stderr, "EFTCONT Rc must be positive in %s\n", filename);
-        cJSON_Delete(root);
-        free(json_text);
-        exit(1);
+    has_flat = cJSON_GetObjectItemCaseSensitive(param_json, "Ca") != NULL
+        || cJSON_GetObjectItemCaseSensitive(param_json, "Rc") != NULL;
+    for (item = param_json->child; item != NULL; item = item->next) {
+        double tij = 0.0;
+        int kind = eft_key_tij(item->string, &tij);
+        int i;
+
+        if (kind == 0) {
+            continue;
+        }
+        if (kind < 0) {
+            fprintf(stderr, "EFTCONT parameter key \"%s\" is not t_ij in %s\n", item->string, filename);
+            exit(1);
+        }
+        if (has_flat) {
+            fprintf(stderr, "EFTCONT file %s mixes an unlabelled contact with t_ij block \"%s\"\n",
+                filename, item->string);
+            exit(1);
+        }
+        if (set->n >= EFT_ISO_MAX) {
+            fprintf(stderr, "EFTCONT file %s has more than %d isospin blocks\n", filename, EFT_ISO_MAX);
+            exit(1);
+        }
+        for (i = 0; i < set->n; i++) {
+            if (fabs(set->tij[i] - tij) < 1e-6) {
+                fprintf(stderr, "EFTCONT file %s repeats t_ij=%.4g\n", filename, tij);
+                exit(1);
+            }
+        }
+        set->tij[set->n] = tij;
+        parse_eft_block(item, &set->ch[set->n], filename, item->string);
+        set->n++;
+    }
+    if (has_flat) {
+        parse_eft_block(param_json, &set->ch[0], filename, "unlabelled channel");
+        set->n = 1;
+        set->tagged = 0;
+    }
+    else {
+        if (set->n < 1) {
+            fprintf(stderr, "EFTCONT parameter file %s needs Ca and Rc\n", filename);
+            exit(1);
+        }
+        set->tagged = 1;
     }
 
     cJSON_Delete(root);

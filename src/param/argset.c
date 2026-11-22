@@ -341,9 +341,61 @@ argsYKWModel_t argsYKWModel_from(const argsInput_t *input, int p)
     return args_model;
 }
 
+void argsEFTSet_from(const argsInput_t *input, int p, argsEFTSet_t *set)
+{
+    const char *file;
+
+    if (set == NULL) {
+        fprintf(stderr, "Error: argsEFTSet_from needs a parameter set.\n");
+        exit(1);
+    }
+    memset(set, 0, sizeof(*set));
+    if (input->model == MODEL_HYBRID) {
+        if (p < 0 || p >= MOL3_PAIR_N) {
+            fprintf(stderr, "Error: argsEFTSet_from pair index must be 0, 1, or 2.\n");
+            exit(1);
+        }
+        file = input->mol3_pairs[p].param_file;
+        if (input->mol3_pairs[p].param == PARAM_EFTCONT_CUSTOM) {
+            parse_param_EFTCONT(file, set);
+        }
+        return;
+    }
+    file = input->param_file;
+    if (input->param == PARAM_EFTCONT_CUSTOM) {
+        parse_param_EFTCONT(file, set);
+    }
+}
+
+void argsEFTModel_pick(const argsEFTSet_t *set, double tij, int untagged_ok, argsEFTModel_t *out)
+{
+    int i;
+
+    if (set == NULL || out == NULL || set->n < 1) {
+        fprintf(stderr, "Error: EFTCONT parameter set is empty.\n");
+        exit(1);
+    }
+    if (!set->tagged) {
+        if (!untagged_ok || set->n != 1) {
+            fprintf(stderr, "Error: EFTCONT file has no t_ij block for t_ij=%.4g.\n", tij);
+            exit(1);
+        }
+        *out = set->ch[0];
+        return;
+    }
+    for (i = 0; i < set->n; i++) {
+        if (fabs(set->tij[i] - tij) < 1e-6) {
+            *out = set->ch[i];
+            return;
+        }
+    }
+    fprintf(stderr, "Error: EFTCONT file has no block for t_ij=%.4g.\n", tij);
+    exit(1);
+}
+
 argsEFTModel_t argsEFTModel_from(const argsInput_t *input, int p)
 {
-    argsEFTModel_t args_model = {0};
+    argsEFTSet_t set = {0};
     const char *file;
 
     if (input->model == MODEL_HYBRID) {
@@ -353,16 +405,21 @@ argsEFTModel_t argsEFTModel_from(const argsInput_t *input, int p)
         }
         file = input->mol3_pairs[p].param_file;
         if (input->mol3_pairs[p].param == PARAM_EFTCONT_CUSTOM) {
-            parse_param_EFTCONT(file, &args_model);
+            parse_param_EFTCONT(file, &set);
         }
-        return args_model;
     }
-
-    file = input->param_file;
-    if (input->param == PARAM_EFTCONT_CUSTOM) {
-        parse_param_EFTCONT(file, &args_model);
+    else {
+        file = input->param_file;
+        if (input->param == PARAM_EFTCONT_CUSTOM) {
+            parse_param_EFTCONT(file, &set);
+        }
     }
-    return args_model;
+    if (set.n != 1) {
+        fprintf(stderr, "Error: EFTCONT file %s has %d isospin blocks. A single-channel use needs one block.\n",
+            file, set.n);
+        exit(1);
+    }
+    return set.ch[0];
 }
 
 void argsHALSet_from(const argsInput_t *input, int p, argsHALSet_t *set)

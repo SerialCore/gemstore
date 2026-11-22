@@ -1,0 +1,48 @@
+{
+  "project": "ddd_eft_iso",
+  "task": "SPECTRA",
+  "model": {
+    "type": "HYBRID",
+    "model1": {
+      "type": "EFTCONT",
+      "param": "EFTCONT_CUSTOM",
+      "file": "param_EFT_iso.json"
+    },
+    "model2": {
+      "type": "EFTCONT",
+      "param": "EFTCONT_CUSTOM",
+      "file": "param_EFT_iso.json"
+    },
+    "model3": {
+      "type": "EFTCONT",
+      "param": "EFTCONT_CUSTOM",
+      "file": "param_EFT_iso.json"
+    }
+  },
+  "system": {
+    "type": "MOLECUL3",
+    "type1": "PSEUDOSCALAR",
+    "type2": "PSEUDOSCALAR",
+    "type3": "PSEUDOSCALAR",
+    "m1": 1.86725,
+    "m2": 1.90000,
+    "m3": 1.95000,
+    "J": 0.0,
+    "P": -1,
+    "I": 0.5,
+    "Lmax": 0,
+    "t1": 0.5,
+    "t2": 0.5,
+    "t3": 0.5
+  },
+  "basis": {
+    "type": "GEM",
+    "nmax": 3,
+    "rmax": 6.0,
+    "rmin": 0.2
+  },
+  "print": {
+    "pot": "true",
+    "wfn": "false"
+  }
+}

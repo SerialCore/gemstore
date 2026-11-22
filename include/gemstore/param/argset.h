@@ -181,6 +181,19 @@ typedef struct argsEFTModelDy {
     double OCent;
 } argsEFTModelDy_t;
 
+/* One projected contact. A file may hold several, keyed by pair isospin t_ij.
+ * There is no spin operator and no isospin factor inside V(r). */
+#define EFT_ISO_MAX 4
+
+/* tagged = 0: one unlabelled channel, valid only for a single t_ij.
+ * tagged = 1: ch[i] belongs to pair isospin tij[i]. */
+typedef struct argsEFTSet {
+    int n;
+    int tagged;
+    double tij[EFT_ISO_MAX];
+    argsEFTModel_t ch[EFT_ISO_MAX];
+} argsEFTSet_t;
+
 /* HAL QCD leading-order local potential, Miyamoto thesis Eq. (3.11):
  * V = V0(r) + Vsig(r) (σ1·σ2) + VT(r) S12.
  * Each radial function is a table, r in fm and V in MeV. No L·S and no
@@ -289,7 +302,12 @@ argsOBEModel_t argsOBEModel_from(const argsInput_t *input, int p);
 /* Yukawa args. p is the MOLECUL3 pair index; MOLECUL2 ignores p. */
 argsYKWModel_t argsYKWModel_from(const argsInput_t *input, int p);
 
-/* EFT contact args. p is the MOLECUL3 pair index; MOLECUL2 ignores p. */
+/* EFT contact args. p is the MOLECUL3 pair index; MOLECUL2 ignores p.
+ * argsEFTModel_from requires exactly one channel in the file.
+ * argsEFTSet_from keeps every t_ij block. argsEFTModel_pick copies the
+ * channel for tij. untagged_ok is 1 only when this pair has a single t_ij. */
+void argsEFTSet_from(const argsInput_t *input, int p, argsEFTSet_t *set);
+void argsEFTModel_pick(const argsEFTSet_t *set, double tij, int untagged_ok, argsEFTModel_t *out);
 argsEFTModel_t argsEFTModel_from(const argsInput_t *input, int p);
 
 /* QPC args from the parameter file. There is no built-in set. */

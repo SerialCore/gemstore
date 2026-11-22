@@ -275,7 +275,7 @@ $$
 V(r)=-C_a\exp\left[-(r/R_c)^2\right].
 $$
 
-The Gaussian that replaces $\delta^{(3)}(\mathbf r)$ is already inside $C_a$. $C_a<0$ is repulsion. There is no spin operator. One file is one projected channel.
+The Gaussian that replaces $\delta^{(3)}(\mathbf r)$ is already inside $C_a$. $C_a<0$ is repulsion. There is no spin operator. A two-body file is one unlabelled channel. A three-body file may instead key `{ "Ca", "Rc" }` by the pair isospin, `"0"`, `"1"`, `"0.5"`, or `"1.5"`. Each recoupled $t_{ij}$ loads its own block. An unlabelled file is accepted only when that pair has one $t_{ij}$.
 
 **HAL QCD** (`HALQCD_CUSTOM`): `param.V0`, `param.Vsig`, and `param.VT`. Each present key is an array of `{ "r", "V" }` with `r` in fm and `V` in MeV. `r` is non-negative and strictly increasing, at most 256 points. A missing array is zero, and at least one array is required. The kernel interpolates linearly. $r$ at or below the first node keeps $V(r_1)$. $r$ at or above the last node is zero. A three-body file may instead key those objects by the pair isospin, `"0"`, `"1"`, `"0.5"`, or `"1.5"`. Each recoupled $t_{ij}$ loads its own block. An unlabelled file is accepted only when that pair has one $t_{ij}$.
 

@@ -6,17 +6,17 @@
     "model1": {
       "type": "EFTCONT",
       "param": "EFTCONT_CUSTOM",
-      "file": "param_EFT_DD.json"
+      "file": "param_EFT_DD_iso.json"
     },
     "model2": {
       "type": "EFTCONT",
       "param": "EFTCONT_CUSTOM",
-      "file": "param_EFT_DD.json"
+      "file": "param_EFT_DD_iso.json"
     },
     "model3": {
       "type": "EFTCONT",
       "param": "EFTCONT_CUSTOM",
-      "file": "param_EFT_DD.json"
+      "file": "param_EFT_DD_iso.json"
     }
   },
   "system": {

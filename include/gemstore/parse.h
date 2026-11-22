@@ -34,8 +34,9 @@ void parse_param_OBESTAT(const char *filename, argsOBEModel_t *args_model);
 /* parse YUKAWA param file: param.terms[] of V (MeV·fm), mu (fm^{-1}), wigner, bartlett. */
 void parse_param_YUKAWA(const char *filename, argsYKWModel_t *args_model);
 
-/* parse EFTCONT param file: param.Ca (MeV), param.Rc (fm). */
-void parse_param_EFTCONT(const char *filename, argsEFTModel_t *args_model);
+/* parse EFTCONT param file. Flat form is param.Ca (MeV) and param.Rc (fm).
+ * Isospin form keys those objects by t_ij: "0", "1", "0.5", "1.5". */
+void parse_param_EFTCONT(const char *filename, argsEFTSet_t *set);
 
 /* parse HALQCD param file. Flat form is param.V0, param.Vsig, param.VT.
  * Isospin form keys those objects by t_ij: "0", "1", "0.5", "1.5".
