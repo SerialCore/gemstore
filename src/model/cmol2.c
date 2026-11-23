@@ -70,7 +70,7 @@ int mol2_build_channels(const argsInput_t *input, int *Lout, double *Sout, int m
     }
 
     ident = (input->type1 == input->type2 && fabs(input->m1 - input->m2) < 1e-9);
-    fermion = (input->type1 == OBE_LEG_DIRAC);
+    fermion = obe_leg_baryon(input->type1);
     totI = input->iso_I;
     if (ident && fabs(input->iso_t1 - input->iso_t2) > 1e-8) {
         fprintf(stderr, "Error: identical legs need equal isospin, t1=%.4g t2=%.4g.\n",
@@ -154,8 +154,7 @@ void mol2_obestat_GEM(const argsInput_t *args_input, const argsOBEModel_t *args_
     double J = args_input->J;
     double s1 = obe_leg_spin(args_model->type1);
     double s2 = obe_leg_spin(args_model->type2);
-    double kss = (args_model->type1 == OBE_LEG_DIRAC ? 2.0 : 1.0)
-        * (args_model->type2 == OBE_LEG_DIRAC ? 2.0 : 1.0);
+    double kss = obe_leg_ss_scale(args_model->type1) * obe_leg_ss_scale(args_model->type2);
     int Lch[MOL2_CHMAX];
     double Sch[MOL2_CHMAX];
     int nch, ntot, a, b, i, j;
@@ -194,8 +193,8 @@ void mol2_obestat_GEM(const argsInput_t *args_input, const argsOBEModel_t *args_
     if (args_input->type1 == args_input->type2
         && fabs(args_input->m1 - args_input->m2) < 1e-9) {
         printf("  identical %s: (−1)^{L+(2s−S)+(2t−I)}=%s\n",
-            args_input->type1 == OBE_LEG_DIRAC ? "fermions" : "bosons",
-            args_input->type1 == OBE_LEG_DIRAC ? "−1" : "+1");
+            obe_leg_baryon(args_input->type1) ? "fermions" : "bosons",
+            obe_leg_baryon(args_input->type1) ? "−1" : "+1");
     }
 
     basis = (argsOrbit_t *)malloc((size_t)ntot * sizeof(argsOrbit_t));
@@ -277,8 +276,7 @@ void mol2_yukawa_GEM(const argsInput_t *args_input, const argsYKWModel_t *args_m
     double J = args_input->J;
     double s1 = obe_leg_spin(args_input->type1);
     double s2 = obe_leg_spin(args_input->type2);
-    double kss = (args_input->type1 == OBE_LEG_DIRAC ? 2.0 : 1.0)
-        * (args_input->type2 == OBE_LEG_DIRAC ? 2.0 : 1.0);
+    double kss = obe_leg_ss_scale(args_input->type1) * obe_leg_ss_scale(args_input->type2);
     int Lch[MOL2_CHMAX];
     double Sch[MOL2_CHMAX];
     int nch, ntot, a, b, i, j;
@@ -495,8 +493,7 @@ void mol2_halqcd_GEM(const argsInput_t *args_input, const argsHALModel_t *args_m
     double J = args_input->J;
     double s1 = obe_leg_spin(args_input->type1);
     double s2 = obe_leg_spin(args_input->type2);
-    double kss = (args_input->type1 == OBE_LEG_DIRAC ? 2.0 : 1.0)
-        * (args_input->type2 == OBE_LEG_DIRAC ? 2.0 : 1.0);
+    double kss = obe_leg_ss_scale(args_input->type1) * obe_leg_ss_scale(args_input->type2);
     int Lch[MOL2_CHMAX];
     double Sch[MOL2_CHMAX];
     int nch, ntot, a, b, i, j;

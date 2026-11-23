@@ -106,8 +106,7 @@ void scatter_ere_mol2(const argsInput_t *input, double *mu_gev, double *a0_fm, d
     s2 = obe_leg_spin(input->type2);
     S = input->S;
     J = input->J;
-    kss = (input->type1 == OBE_LEG_DIRAC ? 2.0 : 1.0)
-        * (input->type2 == OBE_LEG_DIRAC ? 2.0 : 1.0);
+    kss = obe_leg_ss_scale(input->type1) * obe_leg_ss_scale(input->type2);
 
     memset(&job, 0, sizeof job);
     job.model = input->model;

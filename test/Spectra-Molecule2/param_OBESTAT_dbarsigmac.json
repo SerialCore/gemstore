@@ -1,0 +1,22 @@
+{
+  "param": {
+    "lambda": 1.119,
+    "tensor_mass1": 0.940,
+    "tensor_mass2": 0.940,
+    "g_pi1": 0.60,
+    "g_pi2": 0.84,
+    "g_sigma1": 3.4,
+    "g_sigma2": 6.8,
+    "g_rho1": 2.6,
+    "g_rho2": 5.8,
+    "f_rho1": 5.98,
+    "f_rho2": 9.86,
+    "g_omega1": 2.6,
+    "g_omega2": 5.8,
+    "f_omega1": 5.98,
+    "f_omega2": 9.86,
+    "cc1": 1,
+    "cc2": 0,
+    "eta": 1.0
+  }
+}

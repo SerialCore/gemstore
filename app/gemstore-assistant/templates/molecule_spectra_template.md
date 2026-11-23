@@ -47,7 +47,7 @@ The parameter file holds OBE couplings and `cc1`, `cc2`, `eta`. Write those thre
 - `model.param`: `OBESTAT_CUSTOM` (requires `model.file`)
 - `basis.type`: `GEM` (`nmax`, `rmax`, `rmin`)
 - `print.pot`, `print.wfn`: `"true"` or `"false"`
-- `type1`, `type2`: `DIRAC` (baryon 1/2), `VECTOR` (1− meson), `PSEUDOSCALAR` (elastic 0− or 0+)
+- `type1`, `type2`: `DIRAC` (baryon 1/2), `SPIN32` (elastic baryon 3/2), `VECTOR` (1− meson), `PSEUDOSCALAR` (elastic 0− or 0+)
 
 ## System JSON (this state)
 
@@ -59,7 +59,7 @@ The parameter file holds OBE couplings and `cc1`, `cc2`, `eta`. Write those thre
 | `I` | Two-body total isospin. Required. |
 | `S`, `L`, `J` | `L` is the lowest partial wave. Tensor mixing of S and D, together with every total spin that couples to \(J\), sets the channel list. JSON `S` does not select that list. |
 
-Examples: \(J=1/2\) → \(^2S+^4D\); \(J=3/2\) → \(^4S+^2D+^4D\).
+Examples for a spin-1/2 baryon with a vector meson: \(J=1/2\) → \(^2S+^4D\); \(J=3/2\) → \(^4S+^2D+^4D\). `SPIN32` uses the same static baryon vertices as `DIRAC`, and the spin operator on that leg is \(\vec S\). `VECTOR` with `SPIN32` at \(J=1/2\) is \(^2S+^4D+^6D\). \(\Sigma_c\leftrightarrow\Sigma_c^*\) is not a channel.
 
 ## Parameter File (how this pair couples to \(\pi\sigma\rho\omega\))
 
@@ -146,7 +146,7 @@ CLI prints `Mass`, `Ebind = Mass − (m1+m2)`, `RMS`. Negative `Ebind` with RMS 
 
 - Nested models are pairs 12, 13, 23. `nmax` is widths per Jacobi axis; \(n_{\mathrm{full}}=n_{\mathrm{ang}}\times n_{\max}^2\).
 - `I` is required total isospin. Pair \(t_{ij}\) is a basis quantum number; \(\pi/\rho\) use \(\langle\tau_i\cdot\tau_j\rangle\) of the operator pair after recoupling. Do not write system `pair1`/`pair2`/`pair3`. OBE `cc1`, `cc2`, `eta` are required in each pair's OBESTAT parameter file, including zeros. Pair \(\langle\tau\cdot\tau\rangle\) is recoupled from `I`. `t1`,`t2`,`t3` are required. DKK* uses \(I=1/2\).
-- Identical legs follow from equal type and mass. `DIRAC` is a fermion; `VECTOR` and `PSEUDOSCALAR` are bosons. An identical \(\rho\)-pair is kept when \((-1)^{l_\rho+(2s-s_{ij})+(2t-t_{ij})}\) equals \(-1\) (fermion) or \(+1\) (boson). Three identical legs add cyclic charts 2 and 3 at weight \(+1\) to chart 1. Distinguishable hadrons, or one identical pair, occupy independent charts `c=1,2,3`. Do not write `sym12` for this filter; the parser ignores it.
+- Identical legs follow from equal type and mass. `DIRAC` and `SPIN32` are fermions; `VECTOR` and `PSEUDOSCALAR` are bosons. An identical \(\rho\)-pair is kept when \((-1)^{l_\rho+(2s-s_{ij})+(2t-t_{ij})}\) equals \(-1\) (fermion) or \(+1\) (boson). Three identical legs add cyclic charts 2 and 3 at weight \(+1\) to chart 1. Distinguishable hadrons, or one identical pair, occupy independent charts `c=1,2,3`. Do not write `sym12` for this filter; the parser ignores it.
 - CLI `Ebind = Mass − (m1+m2+m3)` and three pair RMS. Bound only if `Ebind < 0` and RMS is clearly below `rmax`.
 - `"print":{"pot":"true"}` writes three pair blocks in `<project>.pot.dat`.
 - Run from `test/Spectra-Molecule3/` so relative pair files resolve. Use a distinct `project` per scan.

@@ -1,0 +1,32 @@
+{
+  "project": "dbar_sigmac_I05",
+  "task": "SPECTRA",
+  "model": {
+    "type": "OBESTAT",
+    "param": "OBESTAT_CUSTOM",
+    "file": "param_OBESTAT_dbarsigmac.json"
+  },
+  "system": {
+    "type": "MOLECUL2",
+    "type1": "PSEUDOSCALAR",
+    "type2": "DIRAC",
+    "m1": 1.867,
+    "m2": 2.454,
+    "S": 0.5,
+    "L": 0,
+    "J": 0.5,
+    "I": 0.5,
+    "t1": 0.5,
+    "t2": 1.0
+  },
+  "basis": {
+    "type": "GEM",
+    "nmax": 20,
+    "rmax": 30.0,
+    "rmin": 0.1
+  },
+  "print": {
+    "pot": "true",
+    "wfn": "false"
+  }
+}

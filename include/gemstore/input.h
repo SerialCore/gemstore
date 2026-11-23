@@ -70,9 +70,9 @@ typedef struct argsInput {
     double m1;              /* physical mass of hadron 1 */
     double m2;              /* physical mass of hadron 2 */
     double m3;              /* physical mass of hadron 3 */
-    obe_leg_type_t type1;   /* Dirac / VECTOR / PSEUDOSCALAR of hadron 1 */
-    obe_leg_type_t type2;   /* Dirac / VECTOR / PSEUDOSCALAR of hadron 2 */
-    obe_leg_type_t type3;   /* Dirac / VECTOR / PSEUDOSCALAR of hadron 3 */
+    obe_leg_type_t type1;   /* DIRAC / SPIN32 / VECTOR / PSEUDOSCALAR of hadron 1 */
+    obe_leg_type_t type2;   /* DIRAC / SPIN32 / VECTOR / PSEUDOSCALAR of hadron 2 */
+    obe_leg_type_t type3;   /* DIRAC / SPIN32 / VECTOR / PSEUDOSCALAR of hadron 3 */
     double iso_I;           /* total isospin I. Not named I (complex.h). */
     double iso_t1;          /* particle isospin 1 */
     double iso_t2;          /* particle isospin 2 */

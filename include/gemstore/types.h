@@ -102,9 +102,10 @@ extern const char *param_type_str[];
 
 /* used for selecting an OBE hadron leg */
 typedef enum obe_leg_type {
-    OBE_LEG_DIRAC,
-    OBE_LEG_PSEUDOSCALAR,
-    OBE_LEG_VECTOR
+    OBE_LEG_DIRAC,          /* baryon spin 1/2; operator σ = 2S */
+    OBE_LEG_PSEUDOSCALAR,   /* elastic 0− or 0+ */
+    OBE_LEG_VECTOR,         /* 1− meson; operator S */
+    OBE_LEG_SPIN32          /* baryon spin 3/2; static Dirac vertices, operator S */
 } obe_leg_type_t;
 
 extern const char *obe_leg_type_str[];

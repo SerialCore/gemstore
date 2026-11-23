@@ -161,9 +161,9 @@ Color names: `meson`, `baryon`, `tetra11`, `tetra33`, `tetra66`, `tetra88`, `pen
 "basis": { "type": "GEM", "nmax": 20, "rmax": 30.0, "rmin": 0.1 }
 ```
 
-`type1` and `type2` are `DIRAC` (spin-1/2 baryon), `VECTOR` ($1^-$ meson), or `PSEUDOSCALAR` (elastic $0^-$ or $0^+$). `m1` and `m2` are the physical masses in GeV. `t1`, `t2`, and the total isospin `I` are required. $\pi$ and $\rho$ use $\langle\tau\cdot T\rangle$ from those three numbers. A $t=1/2$ leg uses $\tau=2T$. Two doublets give $-3$ or $+1$. $\Sigma_c$ ($t=1$) with $\bar D$ gives $-2$ at $I=1/2$ and $+1$ at $I=3/2$. Two $t=0$ legs give $0$. An antimeson is a nonzero `cc` on that meson in the parameter file; it flips $\pi$ and $\omega$ and does not change the isospin factor. Identical legs of any common $t$ keep states with $(-1)^{L+(2s-S)+(2t-I)}$ equal to $-1$ (Dirac) or $+1$ (meson). Two identical $I=0$ baryons set `t1` and `t2` to `0`.
+`type1` and `type2` are `DIRAC` (spin-1/2 baryon), `SPIN32` (elastic spin-3/2 baryon), `VECTOR` ($1^-$ meson), or `PSEUDOSCALAR` (elastic $0^-$ or $0^+$). `SPIN32` uses the same static baryon vertices as `DIRAC`. The spin operator on that leg is $\vec S$, not $\vec\sigma$. `m1` and `m2` are the physical masses in GeV. `t1`, `t2`, and the total isospin `I` are required. $\pi$ and $\rho$ use $\langle\tau\cdot T\rangle$ from those three numbers. A $t=1/2$ leg uses $\tau=2T$. Two doublets give $-3$ or $+1$. $\Sigma_c$ ($t=1$) with $\bar D$ gives $-2$ at $I=1/2$ and $+1$ at $I=3/2$. Two $t=0$ legs give $0$. An antimeson is a nonzero `cc` on that meson in the parameter file; it flips $\pi$ and $\omega$ and does not change the isospin factor. `cc` on `DIRAC` or `SPIN32` is ignored. Identical legs of any common $t$ keep states with $(-1)^{L+(2s-S)+(2t-I)}$ equal to $-1$ (baryon) or $+1$ (meson). Two identical $I=0$ baryons set `t1` and `t2` to `0`.
 
-`L` is the lowest partial wave. Tensor mixing of S and D, together with every total spin that couples to `J`, sets the channel list. The JSON value of `S` does not choose that list. For example, $J=1/2$ is $^2S+^4D$ and $J=3/2$ is $^4S+^2D+^4D$.
+`L` is the lowest partial wave. Tensor mixing of S and D, together with every total spin that couples to `J`, sets the channel list. The JSON value of `S` does not choose that list. For a spin-1/2 baryon with a vector meson, $J=1/2$ is $^2S+^4D$ and $J=3/2$ is $^4S+^2D+^4D$. For `VECTOR` with `SPIN32`, $J=1/2$ is $^2S+^4D+^6D$. $\Sigma_c\leftrightarrow\Sigma_c^*$ is not in the Hamiltonian.
 
 The same system block is used with `YUKAWA`, `EFTCONT`, and `HALQCD`. Those models do not read the OBE factors `cc` and `eta`. `YUKAWA_MT13` has no parameter file. For the Malfliet–Tjon samples, the nucleon mass is `0.938942` GeV so that $\hbar^2/m_N=41.47$ MeV·fm$^2$.
 
@@ -183,7 +183,7 @@ The same system block is used with `YUKAWA`, `EFTCONT`, and `HALQCD`. Those mode
 }
 ```
 
-Intrinsic parity is $+1$ for a Dirac leg and $-1$ for a vector or pseudoscalar. The total parity is $P_1 P_2 P_3(-1)^{l_\rho+l_\lambda}$. `I` is the total isospin. Pair isospin is recoupled to `I`. Identical legs follow from equal type and mass. `DIRAC` is a fermion; `VECTOR` and `PSEUDOSCALAR` are bosons. An identical $\rho$-pair is kept when $(-1)^{l_\rho+(2s-s_{ij})+(2t-t_{ij})}$ equals $-1$ (fermion) or $+1$ (boson). Three identical legs add charts 2 and 3 at weight $+1$ to chart 1. `sym12` is not read for this filter.
+Intrinsic parity is $+1$ for `DIRAC` and `SPIN32`, and $-1$ for a vector or pseudoscalar. The total parity is $P_1 P_2 P_3(-1)^{l_\rho+l_\lambda}$. `I` is the total isospin. Pair isospin is recoupled to `I`. Identical legs follow from equal type and mass. `DIRAC` and `SPIN32` are fermions; `VECTOR` and `PSEUDOSCALAR` are bosons. An identical $\rho$-pair is kept when $(-1)^{l_\rho+(2s-s_{ij})+(2t-t_{ij})}$ equals $-1$ (fermion) or $+1$ (boson). Three identical legs add charts 2 and 3 at weight $+1$ to chart 1. `sym12` is not read for this filter.
 
 `nmax` is the number of Gaussian widths on each Jacobi axis. The dimension is $n_{\mathrm{ang}}\times n_{\max}^2$. It is not a spectroscopic radial quantum number.
 

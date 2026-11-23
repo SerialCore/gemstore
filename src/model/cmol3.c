@@ -341,9 +341,9 @@ static void mol3_basis_build(const argsInput_t *input, bases_3b *spfy, bases_3b 
     int id23 = mol3_identical(input, 2, 3);
     int s3_ident = id12 && id23;
     int any_ident = id12 || id23 || id31;
-    int ident_fermion = (id12 && input->type1 == OBE_LEG_DIRAC)
-        || (id23 && input->type2 == OBE_LEG_DIRAC)
-        || (id31 && input->type3 == OBE_LEG_DIRAC);
+    int ident_fermion = (id12 && obe_leg_baryon(input->type1))
+        || (id23 && obe_leg_baryon(input->type2))
+        || (id31 && obe_leg_baryon(input->type3));
 
     bases_3b_init(spfy);
     bases_3b_init(full);
@@ -376,11 +376,11 @@ static void mol3_basis_build(const argsInput_t *input, bases_3b *spfy, bases_3b 
                     channel_3b_ijk(s1, s2, s3, &si, &sj, &sk, c);
                     channel_3b_ijk(t1, t2, t3, &ti, &tj, &tk, c);
                     if (c == 1) {
-                        pair_fermion = (input->type1 == OBE_LEG_DIRAC);
+                        pair_fermion = obe_leg_baryon(input->type1);
                     } else if (c == 2) {
-                        pair_fermion = (input->type3 == OBE_LEG_DIRAC);
+                        pair_fermion = obe_leg_baryon(input->type3);
                     } else {
-                        pair_fermion = (input->type2 == OBE_LEG_DIRAC);
+                        pair_fermion = obe_leg_baryon(input->type2);
                     }
                     for (double sij = fabs(si - sj); sij <= si + sj + 1e-9; sij += 1.0) {
                         for (double jl = fabs((double)L - sij); jl <= (double)L + sij + 1e-9; jl += 1.0) {
@@ -538,7 +538,7 @@ static double mol3_pair_kss(const argsInput_t *input, int p)
         t1 = input->type2;
         t2 = input->type3;
     }
-    return (t1 == OBE_LEG_DIRAC ? 2.0 : 1.0) * (t2 == OBE_LEG_DIRAC ? 2.0 : 1.0);
+    return obe_leg_ss_scale(t1) * obe_leg_ss_scale(t2);
 }
 
 /* OBESTAT: one radial kernel per pair isospin, because π/ρ carry ⟨τ·τ⟩.

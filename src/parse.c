@@ -122,6 +122,7 @@ static obe_leg_type_t parse_obe_leg_name(const char *name)
     if (strcmp(name, "DIRAC") == 0) return OBE_LEG_DIRAC;
     if (strcmp(name, "VECTOR") == 0) return OBE_LEG_VECTOR;
     if (strcmp(name, "PSEUDOSCALAR") == 0) return OBE_LEG_PSEUDOSCALAR;
+    if (strcmp(name, "SPIN32") == 0) return OBE_LEG_SPIN32;
     fprintf(stderr, "Unknown OBE leg type: %s\n", name);
     exit(1);
 }

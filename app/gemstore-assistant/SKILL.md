@@ -244,23 +244,23 @@ At \(0.16\,\mathrm{fm}^{-3}\) and \(T=0\), the shipped samples give \(E/A=+18.9\
 
 Inside `system` provide `type1`, `type2`, `m1`, `m2`, `t1`, `t2`, `I`, `S`, `L`, `J`. For `OBESTAT`, `cc1`, `cc2`, and `eta` are required in the parameter file, including zeros. \(\langle\tau\cdot T\rangle\) is set from `t1`, `t2`, and `I` for every pair. A \(t=1/2\) leg uses \(\tau=2T\), so two doublets give \(-3\) or \(+1\), and \(\Sigma_c\) (\(t=1\)) with \(\bar D\) gives \(-2\) at \(I=1/2\) and \(+1\) at \(I=3/2\). Two \(t=0\) legs give 0. Other pair models omit those OBE factors. Identical legs of any common `t` use \((-1)^{L+(2s-S)+(2t-I)}\). Two identical \(I=0\) baryons set `t1` and `t2` to `0`. Basis must be `GEM`. Model is `OBESTAT` with `param` `OBESTAT_CUSTOM` and `file`, `YUKAWA` with `YUKAWA_MT13` or `YUKAWA_CUSTOM`, `EFTCONT` with `EFTCONT_CUSTOM` and `file`, or `HALQCD` with `HALQCD_CUSTOM` and `file`. Use `templates/molecule_spectra_template.md`. Example: `test/Spectra-Molecule2/dstar_xi_I0.json`. Yukawa NN: `test/Spectra-Yukawa/nn_yukawa.json`. EFT contact: `test/Spectra-EFT/dd_eft.json`. HAL QCD tables: `test/Spectra-HALQCD/dd_hal_v0.json`.
 
-- `type1`, `type2`: `DIRAC` (baryon 1/2), `VECTOR` (1− meson), `PSEUDOSCALAR` (elastic 0− or 0+)
+- `type1`, `type2`: `DIRAC` (baryon 1/2), `SPIN32` (elastic baryon 3/2), `VECTOR` (1− meson), `PSEUDOSCALAR` (elastic 0− or 0+)
 - `m1`, `m2`: physical masses in GeV (threshold and \(p^2/2\mu\))
 - `cc1`, `cc2`, `eta`: OBESTAT parameter-file fields. Rules are in **OBESTAT scope** below. \(\langle\tau\cdot T\rangle\) comes from `t1`, `t2`, and `I`
-- `L` is the lowest partial wave. Tensor mixing of S and D, together with every total spin that couples to \(J\), sets the channel list. JSON `S` does not pick that list (\(J=1/2\) → \(^2S+^4D\); \(J=3/2\) → \(^4S+^2D+^4D\))
+- `L` is the lowest partial wave. Tensor mixing of S and D, together with every total spin that couples to \(J\), sets the channel list. JSON `S` does not pick that list. A spin-1/2 baryon with a vector meson: \(J=1/2\) → \(^2S+^4D\); \(J=3/2\) → \(^4S+^2D+^4D\). `VECTOR` with `SPIN32` at \(J=1/2\) → \(^2S+^4D+^6D\)
 
 ### OBESTAT scope
 
-Leave these two out. Do not add a channel, a mass gap, or a leg type for them:
+Leave these out. Do not add a transition channel or a mass gap for them:
 
 - \(P\leftrightarrow P^*\) transitions. Each leg is elastic. \(D\bar D^*\leftrightarrow D^*\bar D\) is not in the Hamiltonian.
-- Spin \(3/2\). `DIRAC` is spin \(1/2\). \(\Sigma_c^*\) and \(\Sigma_c\leftrightarrow\Sigma_c^*\) are out.
+- \(\Sigma_c\leftrightarrow\Sigma_c^*\). Elastic spin \(3/2\) is the leg `SPIN32`. Its \(V_C,V_{ss},V_t\) match static `DIRAC`. The operator on that leg is \(\vec S\), so the Pauli factor is 1. `DIRAC` still uses 2 because \(\sigma=2S\).
 
 The system JSON has no particle or antiparticle flag. `cc1` and `cc2` in the OBESTAT parameter file are the charge conjugation of leg 1 and leg 2, in the same order as `type1` and `type2`.
 
 - `0` on a meson leg: particle meson. \(\pi\) and \(\omega\) keep the particle sign.
 - Nonzero on a meson leg: that leg is the antimeson. \(\pi\) and \(\omega\) each get an extra \(-1\). \(\sigma\) and \(\rho\) stay. \(\langle\tau\cdot T\rangle\) stays the value from the isospins.
-- Nonzero on a `DIRAC` leg: ignored. A baryon and an antibaryon are the same `DIRAC` leg.
+- Nonzero on a `DIRAC` or `SPIN32` leg: ignored. A baryon and an antibaryon use the same baryon leg.
 - \(\bar K^*\) in arXiv:2008.07389 stays `cc=0`. That field is already written in the Lagrangian. Do not set `cc` only because the name carries a bar.
 - `eta` is the C-parity of a meson–meson state. It multiplies the pion and the magnetic vector piece. It does not mark which leg is the antimeson. Write `+1` or `-1`. A `0` is read as `+1`. Meson–baryon ignores `eta`.
 
@@ -272,10 +272,10 @@ The Hamiltonian is static LO OBE: \(H=T+V_C+V_{ss}+V_t\), \(V_{ls}=0\). CLI `Ebi
 
 Inside `system` provide `type1`–`type3`, `m1`–`m3`, `t1`–`t3`, `J`, `P`, `I`, `Lmax`. Do not write `sym12` for Pauli. Do not write system `pair1`/`pair2`/`pair3`. OBE `cc1`, `cc2`, `eta` are required in each pair's OBESTAT parameter file, including zeros. Pair \(\langle\tau\cdot\tau\rangle\) is recoupled from `I`. Basis must be `GEM`. Model must be `HYBRID`. Each nested pair is `OBESTAT` + `OBESTAT_CUSTOM`, `YUKAWA` + `YUKAWA_MT13` / `YUKAWA_CUSTOM`, `EFTCONT` + `EFTCONT_CUSTOM`, or `HALQCD` + `HALQCD_CUSTOM`. Examples: `test/Spectra-Molecule3/dkkstar.json`, `test/Spectra-Yukawa/nnn_yukawa.json`, `test/Spectra-EFT/ddd_eft.json`, `test/Spectra-EFT/ddd_eft_iso.json`, `test/Spectra-HALQCD/bbb_hal_v0.json`, `test/Spectra-HALQCD/nnn_hal_iso.json`. Each EFT or HAL \(t_{ij}\) loads the block with that key. An unlabelled EFT or HAL file is kept only when that pair has one \(t_{ij}\).
 
-- Legs: `DIRAC`, `VECTOR`, `PSEUDOSCALAR`. Intrinsic parity is `+1` for Dirac and `−1` for vector/pseudoscalar; total \(P=P_1 P_2 P_3 (-1)^{l_\rho+l_\lambda}\)
+- Legs: `DIRAC`, `SPIN32`, `VECTOR`, `PSEUDOSCALAR`. Intrinsic parity is `+1` for `DIRAC` and `SPIN32`, and `−1` for vector/pseudoscalar; total \(P=P_1 P_2 P_3 (-1)^{l_\rho+l_\lambda}\)
 - `nmax` is the number of GEM widths per Jacobi axis. The space is \(n_{\mathrm{ang}}\times n_{\max}^2\). Do not treat `nmax` as a spectroscopic \(n_r\)
 - `I` is required total isospin. Pair \(t_{ij}\) is a basis quantum number recoupled to \(I\). DKK* uses \(I=1/2\)
-- Identical legs: same type and mass. `DIRAC` is a fermion; `VECTOR` and `PSEUDOSCALAR` are bosons. An identical \(\rho\)-pair is kept when \((-1)^{l_\rho+(2s-s_{ij})+(2t-t_{ij})}\) equals \(-1\) (fermion) or \(+1\) (boson). Three identical legs add cyclic charts 2 and 3 at weight \(+1\) to chart 1. Distinguishable hadrons, or one identical pair, occupy independent charts `c=1,2,3`, with Fermi/Bose only on the identical \(\rho\)-pair. `sym12` may appear in old JSON; the parser ignores it
+- Identical legs: same type and mass. `DIRAC` and `SPIN32` are fermions; `VECTOR` and `PSEUDOSCALAR` are bosons. An identical \(\rho\)-pair is kept when \((-1)^{l_\rho+(2s-s_{ij})+(2t-t_{ij})}\) equals \(-1\) (fermion) or \(+1\) (boson). Three identical legs add cyclic charts 2 and 3 at weight \(+1\) to chart 1. Distinguishable hadrons, or one identical pair, occupy independent charts `c=1,2,3`, with Fermi/Bose only on the identical \(\rho\)-pair. `sym12` may appear in old JSON; the parser ignores it
 - Hamiltonian is NR \(\sum m_i+\sum p_i^2/(2m_i)\) plus pair \(V_C+V_{ss}+V_t\). Elastic \(0^-\) pairs have \(V_{ss}=V_t=0\) and no pion. Antimeson `cc` and the two deferred pieces are in **OBESTAT scope**
 - CLI `Ebind = Mass − (m1+m2+m3)`. Bound only if `Ebind < 0` and pair RMS is clearly smaller than `rmax`. CLI prints the first 20 states; the rest live in `<project>.state.json`
 - `<project>.state.json` root has `threshold` (GeV). Each state has `index`, `mass`, `ebind`, `rms_r12`, `rms_r13`, `rms_r23`, and `eigenvector`. A run writes the eigenvector. Copies under `test/Spectra-Molecule3/` may omit it. There is no `rms_radius`
@@ -326,7 +326,7 @@ Text dumps when the matching `print` flag is the string `"true"`:
 - If the user asks to fit, set `task` to `FITTING` and choose `fit.target` from the six `GISCREEN_*` names. Write `project`, `task`, `basis`, and `fit` only. Do not ask the user for a mass table.
 - If the user asks for a scattering length or effective range, set `task` to `SCATTER`. Write `project`, `model`, and `system` only. Do not write `basis` or `print`. Do not answer with a GEM mass.
 - If the user asks for a decay width or a \(^3P_0\) amplitude, set `task` to `3P0DECAY`. Write `project`, `model`, and `system` only. One SHO per meson. Do not run `SPECTRA` and do not fold a GEM eigenvector into the width.
-- For a meson spectrum extract `S`, `L`, `J`. For a baryon extract `J`, `P`, `sym12` (flavor symmetry of quarks 1 and 2), and `Lmax`. Do not write `jl`. For a bag extract `nn,ns,nc,nb`, `NONE` versus `CMI`, and the full color and spin lists when mixing. For QMC also extract `QMCSTAD` versus `QMCMOD`, `rho_b`, and `temp`. For a two-body molecule extract the two legs, physical masses, `t1`, `t2`, `I`, `J`, and lowest `L`; put `cc1`, `cc2`, and `eta` in the OBESTAT parameter file. A named antimeson gets nonzero `cc` on that meson leg, except \(\bar K^*\) in arXiv:2008.07389, which stays `0`. A `DIRAC` `cc` stays `0`. Do not build a \(P\leftrightarrow P^*\) transition or a spin-\(3/2\) leg. For a three-body molecule extract the three legs, masses, `t1`, `t2`, `t3`, `J`, `P`, `I`, and `Lmax`. Do not use `sym12` to set molecular Pauli.
+- For a meson spectrum extract `S`, `L`, `J`. For a baryon extract `J`, `P`, `sym12` (flavor symmetry of quarks 1 and 2), and `Lmax`. Do not write `jl`. For a bag extract `nn,ns,nc,nb`, `NONE` versus `CMI`, and the full color and spin lists when mixing. For QMC also extract `QMCSTAD` versus `QMCMOD`, `rho_b`, and `temp`. For a two-body molecule extract the two legs, physical masses, `t1`, `t2`, `I`, `J`, and lowest `L`; put `cc1`, `cc2`, and `eta` in the OBESTAT parameter file. A named antimeson gets nonzero `cc` on that meson leg, except \(\bar K^*\) in arXiv:2008.07389, which stays `0`. A `DIRAC` or `SPIN32` `cc` stays `0`. An elastic spin-3/2 baryon is `SPIN32`. Do not build a \(P\leftrightarrow P^*\) transition or a \(\Sigma_c\leftrightarrow\Sigma_c^*\) transition. For a three-body molecule extract the three legs, masses, `t1`, `t2`, `t3`, `J`, `P`, `I`, and `Lmax`. Do not use `sym12` to set molecular Pauli.
 - Detect task type.
 - Detect requested model. For a fit, take the model from `fit.target`.
 - Detect requested basis and any basis-specific parameters.
@@ -357,7 +357,7 @@ Text dumps when the matching `print` flag is the string `"true"`:
 - Confirm parameters before large systematic runs.
 - Use the `"print"` section to control output of potential (`.pot.dat`) and wavefunction (`.wfn.N.dat`) files.
 - Prefer `GEM` unless the user explicitly asks for `SHO`.
-- Use exact parser spellings: `MESON`, `BARYON`, `BAG`, `MOLECUL2`, `GISCREEN`, `GISTRING`, `GISTRING_BARYON`, `NRSTRING`, `NRSCREEN`, `BAGMIT`, `BAGMIT_DEFAULT`, `QMCSTAD`, `QMCMOD`, `QMCSTAD_DEFAULT`, `QMCSTAD_CUSTOM`, `QMCMOD_CUSTOM`, `OBESTAT`, `OBESTAT_CUSTOM`, `CMI`, `NONE`, `NRSTRING_MESON`, `NRSCREEN_MESON`, `GISCREEN_CCBAR`, `DIRAC`, `VECTOR`, `PSEUDOSCALAR`, etc.
+- Use exact parser spellings: `MESON`, `BARYON`, `BAG`, `MOLECUL2`, `GISCREEN`, `GISTRING`, `GISTRING_BARYON`, `NRSTRING`, `NRSCREEN`, `BAGMIT`, `BAGMIT_DEFAULT`, `QMCSTAD`, `QMCMOD`, `QMCSTAD_DEFAULT`, `QMCSTAD_CUSTOM`, `QMCMOD_CUSTOM`, `OBESTAT`, `OBESTAT_CUSTOM`, `CMI`, `NONE`, `NRSTRING_MESON`, `NRSCREEN_MESON`, `GISCREEN_CCBAR`, `DIRAC`, `SPIN32`, `VECTOR`, `PSEUDOSCALAR`, etc.
 - Baryon spectra stay on `GEM`. Do not emit `SHO` or an NR model for a baryon.
 - Bag spectra use `system` `BAG` and `model` `BAGMIT`, `QMCSTAD`, or `QMCMOD`. List a complete CMI color and spin set for each `st` that should mix. QMC also requires non-negative `rho_b` and `temp`. Do not put `rho_b` or `temp` on `BAGMIT`. Do not pair `QMCMOD` with `QMCSTAD_DEFAULT` or `QMCSTAD_CUSTOM`. Do not put `g_sigma_B` or `delta` in a `QMCSTAD_CUSTOM` file.
 - Two-body molecules use `system` `MOLECUL2`, basis `GEM`, and `OBESTAT` + `OBESTAT_CUSTOM`, `YUKAWA` + `YUKAWA_MT13` / `YUKAWA_CUSTOM`, `EFTCONT` + `EFTCONT_CUSTOM`, or `HALQCD` + `HALQCD_CUSTOM`. Three-body molecules use `MOLECUL3` + `HYBRID` + three nested pair models (`OBESTAT`, `YUKAWA`, `EFTCONT`, or `HALQCD`). Write `cc1`, `cc2`, and `eta` in the OBESTAT parameter file, and `I` on the system. A two-body `EFTCONT` or `HALQCD` file is one unlabelled channel. A three-body file keys channels by \(t_{ij}\).

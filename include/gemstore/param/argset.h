@@ -129,9 +129,9 @@ typedef struct argsOBEModel {
     double g_sigma1, g_sigma2;
     double g_rho1, g_rho2, f_rho1, f_rho2;       /* f = κ g */
     double g_omega1, g_omega2, f_omega1, f_omega2;
-    obe_leg_type_t type1;   /* DIRAC 1/2, VECTOR 1-, PSEUDOSCALAR 0- */
+    obe_leg_type_t type1;   /* DIRAC 1/2, SPIN32 3/2, VECTOR 1-, PSEUDOSCALAR 0- */
     obe_leg_type_t type2;
-    int cc1;                /* meson C-parity; 0 no G flip, nonzero flips G=-1 exchanges for π,ω; Dirac ignored */
+    int cc1;                /* meson C-parity; 0 no G flip, nonzero flips G=-1 exchanges for π,ω; baryon ignored */
     int cc2;
     double eta;             /* MM C-parity on π and magnetic vector; write +1 or −1; 0 is read as +1; MB/BB ignored */
     double iso;             /* ⟨τ·T⟩ on π and ρ, from t1, t2, I; 0 is zero */

@@ -84,7 +84,8 @@ const char *param_type_str[] = {
 const char *obe_leg_type_str[] = {
     [OBE_LEG_DIRAC] = "DIRAC",
     [OBE_LEG_PSEUDOSCALAR] = "PSEUDOSCALAR",
-    [OBE_LEG_VECTOR] = "VECTOR"
+    [OBE_LEG_VECTOR] = "VECTOR",
+    [OBE_LEG_SPIN32] = "SPIN32"
 };
 
 const char *cmicolor_type_str[] = {

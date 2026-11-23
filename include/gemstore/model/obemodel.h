@@ -16,13 +16,13 @@
  * Vector spin–spin and tensor use only f/(2M). Finite-mass Gordon (g+f) is
  * another potential and is not implemented here.
  *
- * V = Vc + Vss (s1·s2) + Vt S12, with s = σ on a Dirac leg and S on a
- * vector-meson leg. Units ħ = c = 1.
+ * V = Vc + Vss (s1·s2) + Vt S12. s = σ on a Dirac leg and S on a
+ * vector-meson or spin-3/2 leg. Units ħ = c = 1.
  *
  * The two legs are typed, not named as a hadron system:
- *   Dirac + Dirac                      OBE BaryonBaryon
+ *   Dirac or spin 3/2 + the same       OBE BaryonBaryon
  *   (0-, 0+ or 1-) + (0-, 0+ or 1-)    OBE MesonMeson
- *   Dirac + (0-, 0+ or 1-)             OBE MesonBaryon
+ *   baryon + (0-, 0+ or 1-)            OBE MesonBaryon
  *
  * π, σ, ρ, ω (masses, G-parity, HeavySign) are fixed in obemodel.c.
  * Input is the two legs, Λ, M1, M2, η, isospin factors, and Liu couplings.
@@ -41,12 +41,14 @@
  * Two doublets give −3 or +1. Σc (t = 1) with D (t = 1/2) gives −2 at
  * I = 1/2 and +1 at I = 3/2. Two isoscalars give 0.
  *
- * Left out on purpose, and not a missing elastic channel: P ↔ P*
- * transitions and MassGap (μ² = m² − Δ²), and spin-3/2 baryons
- * (Σc*, Σc ↔ Σc*). A Dirac leg is spin 1/2. Also absent, as in the
- * static Liu operator: StaticBaryon -> False (Gordon g+f, Vls,
- * q²/8m_B²), AxialVector, dipole or Λ1 ≠ Λ2, and extra bosons
- * (η, δ, a1).
+ * SPIN32 is the elastic spin-3/2 baryon (OBELib Type "Spin3/2").
+ * Its Vc, Vss, Vt match the static Dirac vertex. The GEM multiplies
+ * those by S, not by σ. A Dirac cc is ignored, and so is a SPIN32 cc.
+ *
+ * Left out on purpose: P ↔ P* and Σc ↔ Σc* transitions, and the
+ * MassGap propagator μ² = m² − Δ². Also absent, as in the static Liu
+ * operator: StaticBaryon -> False (Gordon g+f, Vls, q²/8m_B²),
+ * AxialVector, dipole or Λ1 ≠ Λ2, and extra bosons (η, δ, a1).
  *
  * Couplings and Dy live in argset.h (argsOBEStatModel / argsOBEStatModelDy).
  * Legs are obe_leg_type_t in types.h.
@@ -57,10 +59,16 @@ typedef struct obe_pot_ctx {
     const argsOBEModelDy_t *dyn;
 } obe_pot_ctx_t;
 
-/* Spin of an OBE leg: Dirac 1/2, vector 1, 0± 0. */
+/* Spin of an OBE leg: Dirac 1/2, SPIN32 3/2, vector 1, 0± 0. */
 double obe_leg_spin(obe_leg_type_t type);
 
-/* Intrinsic parity: Dirac +1, VECTOR (1−) and PSEUDOSCALAR (0−) −1.
+/* Dirac or SPIN32. Both are fermions and take the static baryon vertex. */
+int obe_leg_baryon(obe_leg_type_t type);
+
+/* Vss and Vt multiply σ on DIRAC (σ = 2S) and S on SPIN32 or VECTOR. */
+double obe_leg_ss_scale(obe_leg_type_t type);
+
+/* Intrinsic parity: Dirac and SPIN32 +1, VECTOR (1−) and PSEUDOSCALAR (0−) −1.
  * Elastic 0+ currently shares PSEUDOSCALAR vertices and this parity. */
 int obe_leg_parity(obe_leg_type_t type);
 

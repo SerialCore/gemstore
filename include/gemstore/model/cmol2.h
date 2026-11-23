@@ -11,7 +11,8 @@
 #include <gemstore/math/matrix.h>
 #include <gemstore/param/argset.h>
 
-#define MOL2_CHMAX 6
+/* Two spin-3/2 legs have S = 0,1,2,3 and two partial waves, at most 8. */
+#define MOL2_CHMAX 8
 
 /* S–D mixing with every total spin that couples to J.
  * Identical legs (same type and mass, any common t) keep only the

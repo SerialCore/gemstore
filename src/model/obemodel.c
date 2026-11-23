@@ -11,9 +11,10 @@
  *   meson–meson           MesonMeson
  *   one Dirac, one meson  MesonBaryon
  * Elastic 0-, 0+ and 1- meson legs are covered (0+ uses the 0- vertices).
+ * SPIN32 reuses the static Dirac vertex and is counted as a baryon.
  * An antimeson is cc ≠ 0 on that meson leg (π and ω flip). The isospin
  * factor is obe_tau_dot, not a second flip from cc.
- * P ↔ P* and spin 3/2 are left out on purpose. AxialVector, finite-mass
+ * P ↔ P* and Σc ↔ Σc* are left out on purpose. AxialVector, finite-mass
  * Gordon, dipole / Λ1 ≠ Λ2, and extra bosons are not in this operator.
  * π, σ, ρ, ω masses and G-parity live in obe_boson[] below.
  */
@@ -66,10 +67,10 @@ static const obe_boson_t obe_boson[OBE_NBOSON] = {
     { OBE_EX_VECTOR,       OBE_MOMG, -1.0, -1.0, 0 }  /* ω */
 };
 
-/* Dirac and 1- carry spin; elastic 0- does not. */
+/* Dirac, spin 3/2, and 1- carry spin; elastic 0- does not. */
 static int obe_spinning(obe_leg_type_t type)
 {
-    return type == OBE_LEG_DIRAC || type == OBE_LEG_VECTOR;
+    return type == OBE_LEG_DIRAC || type == OBE_LEG_SPIN32 || type == OBE_LEG_VECTOR;
 }
 
 /*
@@ -205,7 +206,7 @@ static double obe_kern_q2c(double m, double lam, double r)
 static double obe_pi_vertex(obe_leg_type_t type, double g_liu)
 {
     double den = sqrt(2.0) * OBE_FPI;
-    if (type == OBE_LEG_DIRAC) return g_liu * OBE_MPI / den;
+    if (obe_leg_baryon(type)) return g_liu * OBE_MPI / den;
     return g_liu / den;
 }
 
@@ -239,8 +240,8 @@ static void obe_raw_gf(const argsOBEModel_t *model, int boson, int which,
 
 /*
  * Apply OBELib legSign to one vertex: HeavySign on a meson vector coupling,
- * and −1 when ChargeConjugation is set on a G = −1 exchange (π, ω). Dirac
- * legs are left unchanged. which is 1 or 2.
+ * and −1 when ChargeConjugation is set on a G = −1 exchange (π, ω). Baryon
+ * legs (DIRAC and SPIN32) are left unchanged. which is 1 or 2.
  */
 static void obe_leg_coup(const argsOBEModel_t *model, int boson, int which,
     double *g, double *f)
@@ -251,8 +252,8 @@ static void obe_leg_coup(const argsOBEModel_t *model, int boson, int which,
     double s = 1.0;
 
     obe_raw_gf(model, boson, which, g, f);
-    if (type != OBE_LEG_DIRAC && b->type == OBE_EX_VECTOR) s *= b->heavy_sign;
-    if (type != OBE_LEG_DIRAC && cc && b->gparity < 0.0) s *= -1.0;
+    if (!obe_leg_baryon(type) && b->type == OBE_EX_VECTOR) s *= b->heavy_sign;
+    if (!obe_leg_baryon(type) && cc && b->gparity < 0.0) s *= -1.0;
     *g *= s;
     *f *= s;
 }
@@ -281,11 +282,11 @@ static double obe_iso(const argsOBEModel_t *model, int boson)
  * Vector f f: Vss, Vt from β = −f1 f2 / (4M²)  static magneton; no (g+f)
  * Pion:       Vss = Vt = κ × kernel, κ below;  0- elastic pion is zero
  *
- * Pion κ uses the PV vertex on a Dirac leg (divide by m_ex) and the
- * superfield vertex on a meson. The overall sign is −1 for BB and MM
- * (zero or two Dirac legs) and +1 for MB (exactly one Dirac leg), which
- * is the contraction of {0, g q} against {0, −(f/m) q_leg} with q2 = −q.
- * eta multiplies MM pion and MM magnetic vector only.
+ * Pion κ uses the PV vertex on a baryon leg (divide by m_ex) and the
+ * superfield vertex on a meson. SPIN32 is a baryon. The overall sign is
+ * −1 for BB and MM (zero or two baryon legs) and +1 for MB (exactly one),
+ * which is the contraction of {0, g q} against {0, −(f/m) q_leg}
+ * with q2 = −q. eta multiplies MM pion and MM magnetic vector only.
  */
 static void obe_add_exchange(const argsOBEModel_t *model, int boson,
     double r, double *vc, double *vss, double *vt)
@@ -294,8 +295,10 @@ static void obe_add_exchange(const argsOBEModel_t *model, int boson,
     double g1, g2, f1, f2, m, lam, iso, yc, kss, kt, eta;
     int t1 = model->type1;
     int t2 = model->type2;
-    int mm = (t1 != OBE_LEG_DIRAC && t2 != OBE_LEG_DIRAC);
-    int ndirac;
+    int b1 = obe_leg_baryon(t1);
+    int b2 = obe_leg_baryon(t2);
+    int mm = (!b1 && !b2);
+    int nbaryon;
     double p1, p2, kappa, beta;
 
     obe_leg_coup(model, boson, 1, &g1, &f1);
@@ -318,10 +321,10 @@ static void obe_add_exchange(const argsOBEModel_t *model, int boson,
 
     if (b->type == OBE_EX_PSEUDOSCALAR) {
         if (!obe_spinning(t1) || !obe_spinning(t2)) return;
-        ndirac = (t1 == OBE_LEG_DIRAC) + (t2 == OBE_LEG_DIRAC);
-        p1 = (t1 == OBE_LEG_DIRAC) ? g1 / m : g1;
-        p2 = (t2 == OBE_LEG_DIRAC) ? g2 / m : g2;
-        kappa = ((ndirac == 1) ? 1.0 : -1.0) * p1 * p2 * iso * eta;
+        nbaryon = b1 + b2;
+        p1 = b1 ? g1 / m : g1;
+        p2 = b2 ? g2 / m : g2;
+        kappa = ((nbaryon == 1) ? 1.0 : -1.0) * p1 * p2 * iso * eta;
         *vss += kappa * kss;
         *vt += kappa * kt;
         return;
@@ -365,13 +368,24 @@ static double obe_op(const argsOBEModelDy_t *dyn, double op, double radial)
 double obe_leg_spin(obe_leg_type_t type)
 {
     if (type == OBE_LEG_DIRAC) return 0.5;
+    if (type == OBE_LEG_SPIN32) return 1.5;
     if (type == OBE_LEG_VECTOR) return 1.0;
     return 0.0;
 }
 
+int obe_leg_baryon(obe_leg_type_t type)
+{
+    return type == OBE_LEG_DIRAC || type == OBE_LEG_SPIN32;
+}
+
+double obe_leg_ss_scale(obe_leg_type_t type)
+{
+    return type == OBE_LEG_DIRAC ? 2.0 : 1.0;
+}
+
 int obe_leg_parity(obe_leg_type_t type)
 {
-    if (type == OBE_LEG_DIRAC) return 1;
+    if (obe_leg_baryon(type)) return 1;
     return -1;
 }
 
