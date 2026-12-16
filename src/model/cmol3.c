@@ -325,6 +325,233 @@ static int mol3_pair_sym_ok(int ell, double s, double t, double S, double T, int
     return fermion ? odd : !odd;
 }
 
+/* One identical pair. cid is the chart whose ρ-pair is that pair.
+ * ca and cb are exchanged by the transposition (ia ib): ρ → −ρ, λ → λ. */
+static void mol3_one_pair_charts(int id12, int id31, int id23,
+    int *cid, int *ca, int *cb, int *ia, int *ib)
+{
+    if (id23) {
+        *cid = 3; *ca = 1; *cb = 2; *ia = 2; *ib = 3;
+    } else if (id12) {
+        *cid = 1; *ca = 2; *cb = 3; *ia = 1; *ib = 2;
+    } else {
+        *cid = 2; *ca = 1; *cb = 3; *ia = 3; *ib = 1;
+    }
+}
+
+static void mol3_push_ang(bases_3b *spfy, int newqn, double coe,
+    double m1, double m2, double m3, double s1, double s2, double s3,
+    double t1, double t2, double t3, double tij, double T,
+    int c, int lrho, int llam, int L, double sij, double jl, double J)
+{
+    bases_3b_push(spfy, newqn, -1, -1, coe, m1, m2, m3, s1, s2, s3,
+        t1, t2, t3, tij, T, c, lrho, llam, L, sij, jl, J, 0, 0, 0.0, 0.0);
+}
+
+/* Coupled amplitude at MJ = J, or MT = T. Chart order is channel_3b_ijk. */
+static double mol3_amp_so(int c, double s1, double s2, double s3,
+    int lrho, int llam, int L, double sij, double jl, double J,
+    double ms1, double ms2, double ms3, int mrho, int mlam)
+{
+    double si, sj, sk, msi, msj, msk;
+
+    channel_3b_ijk(s1, s2, s3, &si, &sj, &sk, c);
+    channel_3b_ijk(ms1, ms2, ms3, &msi, &msj, &msk, c);
+    return clebsch_gordan(si, msi, sj, msj, sij, msi + msj)
+        * clebsch_gordan((double)lrho, (double)mrho, (double)llam, (double)mlam,
+            (double)L, (double)(mrho + mlam))
+        * clebsch_gordan(sij, msi + msj, (double)L, (double)(mrho + mlam), jl,
+            msi + msj + mrho + mlam)
+        * clebsch_gordan(jl, msi + msj + mrho + mlam, sk, msk, J, J);
+}
+
+static double mol3_amp_iso(int c, double t1, double t2, double t3,
+    double tij, double T, double mt1, double mt2, double mt3)
+{
+    double ti, tj, tk, mti, mtj, mtk;
+
+    if (fabs(mt1 + mt2 + mt3 - T) > 1e-8) {
+        return 0.0;
+    }
+    channel_3b_ijk(t1, t2, t3, &ti, &tj, &tk, c);
+    channel_3b_ijk(mt1, mt2, mt3, &mti, &mtj, &mtk, c);
+    return clebsch_gordan(ti, mti, tj, mtj, tij, mti + mtj)
+        * clebsch_gordan(tij, mti + mtj, tk, mtk, T, T);
+}
+
+static void mol3_swap_leg(double v[3], int ia, int ib)
+{
+    double tmp = v[ia - 1];
+    v[ia - 1] = v[ib - 1];
+    v[ib - 1] = tmp;
+}
+
+/* ⟨cb|P|ca⟩ in one (lρ,lλ,L) block. P exchanges legs ia and ib.
+ * Equal masses make ρ_a → −ρ_b and λ_a → λ_b, so the orbital factor is (−1)^{lρ}. */
+static double mol3_uso(int ca, int cb, double s1, double s2, double s3,
+    int lrho, int llam, int L, double sij, double jl, double sij2, double jl2,
+    double J, int ia, int ib)
+{
+    double acc = 0.0;
+    double phase = (lrho % 2 == 0) ? 1.0 : -1.0;
+
+    for (double ms1 = -s1; ms1 <= s1 + 1e-12; ms1 += 1.0) {
+        for (double ms2 = -s2; ms2 <= s2 + 1e-12; ms2 += 1.0) {
+            for (double ms3 = -s3; ms3 <= s3 + 1e-12; ms3 += 1.0) {
+                double src[3] = {ms1, ms2, ms3};
+                mol3_swap_leg(src, ia, ib);
+                for (int mrho = -lrho; mrho <= lrho; mrho++) {
+                    for (int mlam = -llam; mlam <= llam; mlam++) {
+                        acc += mol3_amp_so(cb, s1, s2, s3, lrho, llam, L, sij2, jl2, J,
+                                ms1, ms2, ms3, mrho, mlam)
+                            * phase
+                            * mol3_amp_so(ca, s1, s2, s3, lrho, llam, L, sij, jl, J,
+                                src[0], src[1], src[2], mrho, mlam);
+                    }
+                }
+            }
+        }
+    }
+    return acc;
+}
+
+static double mol3_uiso(int ca, int cb, double t1, double t2, double t3,
+    double tij, double tij2, double T, int ia, int ib)
+{
+    double acc = 0.0;
+
+    for (double mt1 = -t1; mt1 <= t1 + 1e-12; mt1 += 1.0) {
+        for (double mt2 = -t2; mt2 <= t2 + 1e-12; mt2 += 1.0) {
+            for (double mt3 = -t3; mt3 <= t3 + 1e-12; mt3 += 1.0) {
+                double src[3] = {mt1, mt2, mt3};
+                mol3_swap_leg(src, ia, ib);
+                acc += mol3_amp_iso(cb, t1, t2, t3, tij2, T, mt1, mt2, mt3)
+                    * mol3_amp_iso(ca, t1, t2, t3, tij, T, src[0], src[1], src[2]);
+            }
+        }
+    }
+    return acc;
+}
+
+/* Identical ρ-chart, plus |c_a⟩ + ε P|c_a⟩ on the two rearranged charts.
+ * ε = −1 for fermions and +1 for bosons. P|c_a⟩ stays in the same (lρ, lλ, L). */
+static void mol3_fill_one_pair(bases_3b *spfy,
+    double m1, double m2, double m3, double s1, double s2, double s3,
+    double t1, double t2, double t3, double J, double totI,
+    int lrho, int llam, int L,
+    int cid, int ca, int cb, int ia, int ib, int fermion)
+{
+    enum { MOL3_SYM_N = 48 };
+    double si, sj, sk, ti, tj, tk;
+    double sai, saj, sak, tai, taj, tak;
+    double sbi, sbj, sbk, tbi, tbj, tbk;
+    double eps = fermion ? -1.0 : 1.0;
+
+    channel_3b_ijk(s1, s2, s3, &si, &sj, &sk, cid);
+    channel_3b_ijk(t1, t2, t3, &ti, &tj, &tk, cid);
+    for (double sij = fabs(si - sj); sij <= si + sj + 1e-9; sij += 1.0) {
+        for (double jl = fabs((double)L - sij); jl <= (double)L + sij + 1e-9; jl += 1.0) {
+            if (!mol3_triangle(jl, sk, J)) {
+                continue;
+            }
+            for (double tij = fabs(ti - tj); tij <= ti + tj + 1e-9; tij += 1.0) {
+                if (!mol3_triangle(tij, tk, totI)) {
+                    continue;
+                }
+                if (!mol3_pair_sym_ok(lrho, si, ti, sij, tij, fermion)) {
+                    continue;
+                }
+                mol3_push_ang(spfy, 1, 1.0, m1, m2, m3, s1, s2, s3,
+                    t1, t2, t3, tij, totI, cid, lrho, llam, L, sij, jl, J);
+            }
+        }
+    }
+
+    channel_3b_ijk(s1, s2, s3, &sai, &saj, &sak, ca);
+    channel_3b_ijk(t1, t2, t3, &tai, &taj, &tak, ca);
+    channel_3b_ijk(s1, s2, s3, &sbi, &sbj, &sbk, cb);
+    channel_3b_ijk(t1, t2, t3, &tbi, &tbj, &tbk, cb);
+    for (double sij = fabs(sai - saj); sij <= sai + saj + 1e-9; sij += 1.0) {
+        for (double jl = fabs((double)L - sij); jl <= (double)L + sij + 1e-9; jl += 1.0) {
+            if (!mol3_triangle(jl, sak, J)) {
+                continue;
+            }
+            for (double tij = fabs(tai - taj); tij <= tai + taj + 1e-9; tij += 1.0) {
+                double so_sij[MOL3_SYM_N], so_jl[MOL3_SYM_N], so_u[MOL3_SYM_N];
+                double iso_t[MOL3_SYM_N], iso_u[MOL3_SYM_N];
+                double so_sum = 0.0, iso_sum = 0.0;
+                int nso = 0, niso = 0, nimg = 0;
+                if (!mol3_triangle(tij, tak, totI)) {
+                    continue;
+                }
+                for (double sij2 = fabs(sbi - sbj); sij2 <= sbi + sbj + 1e-9; sij2 += 1.0) {
+                    for (double jl2 = fabs((double)L - sij2); jl2 <= (double)L + sij2 + 1e-9; jl2 += 1.0) {
+                        double u;
+                        if (!mol3_triangle(jl2, sbk, J)) {
+                            continue;
+                        }
+                        if (nso >= MOL3_SYM_N) {
+                            fprintf(stderr, "Error: MOLECUL3 exchange recoupling overflow.\n");
+                            exit(1);
+                        }
+                        u = mol3_uso(ca, cb, s1, s2, s3, lrho, llam, L,
+                            sij, jl, sij2, jl2, J, ia, ib);
+                        so_sij[nso] = sij2;
+                        so_jl[nso] = jl2;
+                        so_u[nso] = u;
+                        so_sum += u * u;
+                        nso++;
+                    }
+                }
+                for (double tij2 = fabs(tbi - tbj); tij2 <= tbi + tbj + 1e-9; tij2 += 1.0) {
+                    double u;
+                    if (!mol3_triangle(tij2, tbk, totI)) {
+                        continue;
+                    }
+                    if (niso >= MOL3_SYM_N) {
+                        fprintf(stderr, "Error: MOLECUL3 exchange recoupling overflow.\n");
+                        exit(1);
+                    }
+                    u = mol3_uiso(ca, cb, t1, t2, t3, tij, tij2, totI, ia, ib);
+                    iso_t[niso] = tij2;
+                    iso_u[niso] = u;
+                    iso_sum += u * u;
+                    niso++;
+                }
+                /* A channel that cannot reach MJ=J or MT=I has a vanishing image. */
+                if (so_sum < 1e-8 || iso_sum < 1e-8) {
+                    continue;
+                }
+                if (fabs(so_sum - 1.0) > 1e-6 || fabs(iso_sum - 1.0) > 1e-6) {
+                    fprintf(stderr,
+                        "Error: exchange of legs %d,%d does not close on l=(%d,%d,%d) "
+                        "sij=%.1f jl=%.1f tij=%.1f (spin %.6f, isospin %.6f).\n",
+                        ia, ib, lrho, llam, L, sij, jl, tij, so_sum, iso_sum);
+                    exit(1);
+                }
+                mol3_push_ang(spfy, 1, 1.0, m1, m2, m3, s1, s2, s3,
+                    t1, t2, t3, tij, totI, ca, lrho, llam, L, sij, jl, J);
+                for (int a = 0; a < nso; a++) {
+                    for (int b = 0; b < niso; b++) {
+                        double coe = eps * so_u[a] * iso_u[b];
+                        if (fabs(coe) < 1e-10) {
+                            continue;
+                        }
+                        mol3_push_ang(spfy, 0, coe, m1, m2, m3, s1, s2, s3,
+                            t1, t2, t3, iso_t[b], totI, cb, lrho, llam, L,
+                            so_sij[a], so_jl[a], J);
+                        nimg++;
+                    }
+                }
+                if (nimg == 0) {
+                    fprintf(stderr, "Error: symmetrized rearrangement image vanished.\n");
+                    exit(1);
+                }
+            }
+        }
+    }
+}
+
 static void mol3_basis_build(const argsInput_t *input, bases_3b *spfy, bases_3b *full)
 {
     double m1 = input->m1, m2 = input->m2, m3 = input->m3;
@@ -340,7 +567,10 @@ static void mol3_basis_build(const argsInput_t *input, bases_3b *spfy, bases_3b 
     int id31 = mol3_identical(input, 3, 1);
     int id23 = mol3_identical(input, 2, 3);
     int s3_ident = id12 && id23;
-    int any_ident = id12 || id23 || id31;
+    int n_ident = id12 + id31 + id23;
+    int one_pair = (n_ident == 1);
+    int any_ident = n_ident > 0;
+    int cid = 0, ca = 0, cb = 0, ia = 0, ib = 0;
     int ident_fermion = (id12 && obe_leg_baryon(input->type1))
         || (id23 && obe_leg_baryon(input->type2))
         || (id31 && obe_leg_baryon(input->type3));
@@ -360,6 +590,15 @@ static void mol3_basis_build(const argsInput_t *input, bases_3b *spfy, bases_3b 
         fprintf(stderr, "Error: MOLECUL3 total I must be non-negative.\n");
         exit(1);
     }
+    if (n_ident == 2) {
+        fprintf(stderr,
+            "Error: MOLECUL3 matched two identical pairs but not the third. "
+            "Check leg types and masses.\n");
+        exit(1);
+    }
+    if (one_pair) {
+        mol3_one_pair_charts(id12, id31, id23, &cid, &ca, &cb, &ia, &ib);
+    }
 
     for (int lrho = 0; lrho <= Lmax; lrho++) {
         for (int llam = 0; llam <= Lmax - lrho; llam++) {
@@ -370,6 +609,11 @@ static void mol3_basis_build(const argsInput_t *input, bases_3b *spfy, bases_3b 
             }
             cmax = s3_ident ? 1 : 3;
             for (int L = abs(lrho - llam); L <= lrho + llam; L++) {
+                if (one_pair) {
+                    mol3_fill_one_pair(spfy, m1, m2, m3, s1, s2, s3, t1, t2, t3, J, totI,
+                        lrho, llam, L, cid, ca, cb, ia, ib, ident_fermion);
+                    continue;
+                }
                 for (int c = 1; c <= cmax; c++) {
                     double si, sj, sk, ti, tj, tk;
                     int pair_fermion;
@@ -432,9 +676,10 @@ static void mol3_basis_build(const argsInput_t *input, bases_3b *spfy, bases_3b 
     if (s3_ident) {
         printf("Molecule3 GEM basis: S3  rearrangement c=1+2+3, %s, P_int=%d, lρ+lλ≤%d\n",
             ident_fermion ? "fermion Pauli" : "boson Bose", Pint, Lmax);
-    } else if (any_ident) {
-        printf("Molecule3 GEM basis: independent c=1,2,3, identical-pair %s, P_int=%d, lρ+lλ≤%d\n",
-            ident_fermion ? "Pauli" : "Bose", Pint, Lmax);
+    } else if (one_pair) {
+        printf("Molecule3 GEM basis: one identical pair, c=%d %s, |c=%d> + (%s1) P|c=%d>, P_int=%d, lρ+lλ≤%d\n",
+            cid, ident_fermion ? "Pauli" : "Bose",
+            ca, ident_fermion ? "−" : "+", cb, Pint, Lmax);
     } else {
         printf("Molecule3 GEM basis: distinguishable  independent c=1,2,3, P_int=%d, lρ+lλ≤%d\n",
             Pint, Lmax);

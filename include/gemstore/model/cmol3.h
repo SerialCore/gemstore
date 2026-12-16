@@ -23,8 +23,10 @@
  * PSEUDOSCALAR are bosons. A Jacobi ρ-pair that is identical is kept
  * only when (−1)^{lρ+(2s−sij)+(2t−tij)} equals −1 (fermion) or +1
  * (boson). Three identical legs: one S3 component, rearrangement sum of
- * charts c=1,2,3 at the same (l, sij, tij). Two or three distinguishable
- * legs: independent charts; Bose/Pauli only on the identical ρ-pair.
+ * charts c=1,2,3 at the same (l, sij, tij). One identical pair: that
+ * ρ-chart, plus |c_a⟩+εP|c_a⟩ on the other two charts (ε=−1 fermion,
+ * +1 boson; P exchanges the pair, ρ→−ρ). Distinguishable legs:
+ * independent charts.
  * Overcomplete N is pruned, then H' u = E u. Eigenvalues are the mass. */
 void mol3_hybrid_GEM(const argsInput_t *args_input,
     array_t *e_out, matrix_t *v_out, matrix_t *n_out,

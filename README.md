@@ -183,7 +183,7 @@ The same system block is used with `YUKAWA`, `EFTCONT`, and `HALQCD`. Those mode
 }
 ```
 
-Intrinsic parity is $+1$ for `DIRAC` and `SPIN32`, and $-1$ for a vector or pseudoscalar. The total parity is $P_1 P_2 P_3(-1)^{l_\rho+l_\lambda}$. `I` is the total isospin. Pair isospin is recoupled to `I`. Identical legs follow from equal type and mass. `DIRAC` and `SPIN32` are fermions; `VECTOR` and `PSEUDOSCALAR` are bosons. An identical $\rho$-pair is kept when $(-1)^{l_\rho+(2s-s_{ij})+(2t-t_{ij})}$ equals $-1$ (fermion) or $+1$ (boson). Three identical legs add charts 2 and 3 at weight $+1$ to chart 1. `sym12` is not read for this filter.
+Intrinsic parity is $+1$ for `DIRAC` and `SPIN32`, and $-1$ for a vector or pseudoscalar. The total parity is $P_1 P_2 P_3(-1)^{l_\rho+l_\lambda}$. `I` is the total isospin. Pair isospin is recoupled to `I`. Identical legs follow from equal type and mass. `DIRAC` and `SPIN32` are fermions; `VECTOR` and `PSEUDOSCALAR` are bosons. An identical $\rho$-pair is kept when $(-1)^{l_\rho+(2s-s_{ij})+(2t-t_{ij})}$ equals $-1$ (fermion) or $+1$ (boson). Three identical legs add charts 2 and 3 at weight $+1$ to chart 1. One identical pair keeps that $\rho$-chart and puts the other two charts in one vector $|c_a\rangle+\varepsilon P|c_a\rangle$ ($\varepsilon=-1$ for a fermion, $+1$ for a boson). $P$ exchanges the identical legs. Distinguishable legs use independent charts. `sym12` is not read for this filter.
 
 `nmax` is the number of Gaussian widths on each Jacobi axis. The dimension is $n_{\mathrm{ang}}\times n_{\max}^2$. It is not a spectroscopic radial quantum number.
 
