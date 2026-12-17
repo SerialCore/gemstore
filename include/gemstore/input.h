@@ -83,7 +83,7 @@ typedef struct argsInput {
     double rmax;            /* Gaussian parameter */
     double rmin;            /* Gaussian parameter */
     double beta;            /* harmonic oscillator parameter */
-    double omega;           /* complex-range Gaussian parameter */
+    double theta;           /* GEM basis angle in degrees. 0 keeps the real spectrum. */
     double rho_b;           /* baryon density, fm^{-3}; BAG with QMCSTAD or QMCMOD */
     double temp;            /* temperature, GeV; BAG with QMCSTAD or QMCMOD */
     int ncolor;             /* number of CMI color channels */

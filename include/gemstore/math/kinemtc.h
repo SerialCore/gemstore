@@ -43,11 +43,16 @@
 #include <gemstore/basis/basis.h>
 #include <gemstore/math/ckdk.h>
 
+#include <complex.h>
+
 /* Fills t[] for one bra/ket pair. lent is the number of polynomial bases. */
 typedef void (*txrp_vtype)(basis_3b, basis_3b, double *, int *, int);
 
 /* ∫ r^n exp(-b11 r^2) V(r) dr. ctx is the model parameter block. */
 typedef double (*kin_radial_fn)(double b11, int n, basis_3b qf, basis_3b qi, void *ctx, int c);
+
+/* Same contraction as kin_radial_fn, with a complex radial integral. */
+typedef complex (*kin_radial_cfn)(double b11, int n, basis_3b qf, basis_3b qi, void *ctx, int c);
 
 void t1r_cent(basis_3b qf, basis_3b qi, double *t, int *lent, int c);
 void t2r_cent(basis_3b qf, basis_3b qi, double *t, int *lent, int c);
@@ -73,5 +78,10 @@ void tjr_soji(basis_3b qf, basis_3b qi, double *t, int *lent, int c);
 /* Contract the angular polynomial with t[] and the radial callback. */
 double inteVcenPartA(txrp_vtype get_trxp_vtype, ckdk_scdk scdk, basis_3b qf, basis_3b qi,
     kin_radial_fn iv, void *ctx, int c);
+
+/* Same angular contraction as inteVcenPartA. The radial callback is complex.
+ * SCDK weights stay real. */
+complex inteVcenPartC(txrp_vtype get_trxp_vtype, ckdk_scdk scdk, basis_3b qf, basis_3b qi,
+    kin_radial_cfn iv, void *ctx, int c);
 
 #endif

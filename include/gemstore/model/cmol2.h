@@ -9,6 +9,7 @@
 
 #include <gemstore/input.h>
 #include <gemstore/math/matrix.h>
+#include <gemstore/model/cscale.h>
 #include <gemstore/param/argset.h>
 
 /* Two spin-3/2 legs have S = 0,1,2,3 and two partial waves, at most 8. */
@@ -44,5 +45,11 @@ void mol2_eftcont_GEM(const argsInput_t *args_input, const argsEFTModel_t *args_
  * Tensor S12 mixes S and D. Eigenvalues are the molecule mass. */
 void mol2_halqcd_GEM(const argsInput_t *args_input, const argsHALModel_t *args_model, argsHALModelDy_t *args_dynmc,
     array_t *e_out, matrix_t *v_out, matrix_t *n_out, array_t *rms_out);
+
+/* Complex-scaled two-body GEM. Channels, geometric Gaussians, and the S–D
+ * blocks match the real drivers. mass and kin stay real. vc, vss, and vt
+ * are V(r exp(i θ)). mol2_csm_diagonalize multiplies kin by exp(-2 i θ).
+ * n_out receives the real overlap when it is not NULL. */
+void mol2_csm_GEM(const argsInput_t *input, csm_spectrum_t *spec, matrix_t *n_out);
 
 #endif

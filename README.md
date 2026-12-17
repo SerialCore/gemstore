@@ -53,6 +53,7 @@ The following problems are outside this version: non-relativistic baryon spectra
 - GCC or Clang with C99 and a matching C++ compiler (`gcc` and `g++` in the Makefile)
 - CMake, used only to build the bundled Minuit2
 - POSIX threads and `libm`
+- LAPACK and a BLAS (`liblapack` and `libblas`). Complex scaling calls `ZGEEV`
 
 Clone with the Minuit2 submodule and build:
 
@@ -66,7 +67,7 @@ make
 
 If `lib/Minuit2` is empty, run `git submodule update --init --recursive` and then `make` again. `make install` copies the binary to `~/.local/bin`. `make uninstall` removes that copy. `make clean` deletes `obj/`, the binary, and the Minuit2 build directory.
 
-The executable links `libm`, `libpthread`, and the static Minuit2 libraries. It does not link LAPACK or OpenBLAS. Python is not required to run the program. The helper `app/gemstore-assistant/scripts/generate_meson_inputs.py` needs Python 3.
+The executable links `libm`, `libpthread`, `liblapack`, `libblas`, and the static Minuit2 libraries. Python is not required to run the program. The helper `app/gemstore-assistant/scripts/generate_meson_inputs.py` needs Python 3.
 
 ## How to run
 
@@ -187,11 +188,31 @@ Intrinsic parity is $+1$ for `DIRAC` and `SPIN32`, and $-1$ for a vector or pseu
 
 `nmax` is the number of Gaussian widths on each Jacobi axis. The dimension is $n_{\mathrm{ang}}\times n_{\max}^2$. It is not a spectroscopic radial quantum number.
 
+### Complex scaling
+
+`basis.theta` is an optional GEM field, in degrees. It applies Aguilar–Balslev–Combes scaling to a molecule spectrum. One file holds one angle.
+
+```json
+"basis": { "type": "GEM", "nmax": 20, "rmax": 10.0, "rmin": 0.1, "theta": 20 }
+```
+
+Leave `theta` out, or set it to 0, and the run stays on the real drivers. Any other finite value builds
+
+$$
+H(\theta)=\sum_i m_i+e^{-2i\theta}T+V(r e^{i\theta})
+$$
+
+on that real GEM basis. Masses are not scaled. Both Jacobi momenta use that angle. The overlap stays real and symmetric. The width is $\Gamma=-2\,\mathrm{Im}(E)$, stored in GeV.
+
+A nonzero `theta` is legal only on `task` `SPECTRA` with `system` `MOLECUL2` or `MOLECUL3`. A meson, baryon, bag, or fit GEM file that sets it is rejected. `SHO`, `CMI`, and `NONE` do not take the field. `MOLECUL3` still requires `HYBRID`. The allowed pair models are `OBESTAT`, `YUKAWA`, and `EFTCONT`. Nonzero `theta` rejects `HALQCD`, because those tables exist only on the real axis. Yukawa and OBE need $|\theta|<90^\circ$. If the two-body model or any three-body pair is `EFTCONT`, the bound is $|\theta|<45^\circ$. A negative angle is allowed inside that bound. Put the next angle in another file.
+
+`print.pot` still writes the unscaled real potential. With `print.wfn` set to `"true"`, the coefficient file is `# i re im`. A three-body run also writes `<project>.basis.dat`, and those coefficients are the full GEM basis. Worked inputs are in `test/Spectra-CSM/`.
+
 ### Basis
 
 | `basis.type` | Fields | Where |
 |--------------|--------|--------|
-| `GEM` | `nmax`, `rmin`, `rmax` (fm) | Meson, baryon, molecule, meson fit |
+| `GEM` | `nmax`, `rmin`, `rmax` (fm); optional `theta` (degrees) | Meson, baryon, molecule, meson fit |
 | `SHO` | `nmax`, `beta` (GeV) | Meson spectrum and meson fit |
 | `CMI` | `color`, `spin` | Bag |
 | `NONE` | none | Bag energy without color–magnetic mixing |
@@ -297,6 +318,8 @@ All result files are written in the working directory.
 
 A spectrum file does not copy the input back. Meson and two-body `states` have `index`, `mass` (GeV), `rms_radius` (fm), and `eigenvector`. The meson vector has length `nmax`. The two-body vector has length $n_{\mathrm{ch}}\times n_{\max}$. Baryon states have `mass`, `rms_r12`, `rms_r13`, `rms_r23`, and `eigenvector`. Three-body files add a root field `threshold` (GeV) and, on each state, `ebind` together with the three pair radii and the eigenvector. A fresh three-body file includes that eigenvector. Some copies under `test/Spectra-Molecule3/` omit it, because the full vector makes the file tens to hundreds of megabytes.
 
+A complex-scaling file replaces that layout. The root has `theta` (degrees) and `threshold` (GeV). Each state has `index`, `mass` (real part, GeV), `mass_im`, `ebind`, `ebind_im`, `width`, `coeff_re`, and `coeff_im`. `ebind` is $\mathrm{Re}(M)$ minus the threshold, $m_1+m_2$ or $m_1+m_2+m_3$. `width` is $-2\times$`mass_im` in GeV. There is no RMS key. The coefficient arrays are the full basis, with the reduced eigenvector mapped back through the overlap transformation.
+
 Bag files may carry a root string `configuration`. Each state has `st`, `mass`, variational `R` (GeV$^{-1}$), an array `x` of four frequencies, and an `eigenvector` of objects `{color, s12, s34, s123, s45, s456, st, st3, c}`. `NONE` stores `{c}` only. A QMC file adds, on the root, `sigma`, `omega`, `B`, `mn_star`, `m_free`, `m_nucleon`, `R_nucleon`, `rho_s`, `mu`, `eps`, `press`, and `ebind`. `ebind` is $E/A=\varepsilon/\rho_B-M_N$ in GeV, and is 0 at $\rho_B=0$. `m_nucleon` is the three-light-quark source. It equals a spectrum mass only for an `nnn` bag with basis `NONE`.
 
 Potential columns, from 0.01 fm to 10 fm:
@@ -385,6 +408,8 @@ $^1S_0$ therefore sees $V_0-3V_\sigma$. There is no $\mathbf L\cdot\mathbf S$ te
 
 The three-body Hamiltonian is $\sum_i m_i+\sum_i p_i^2/(2m_i)$ plus the three pair potentials. Binding is $M-(m_1+m_2+m_3)$.
 
+Complex scaling keeps this split. The kinetic blocks are multiplied by $e^{-2i\theta}$, and each potential is sampled at $r e^{i\theta}$ on the same 50-point real quadrature. The complex-symmetric matrix goes to LAPACK `ZGEEV`. Real spectra stay on `src/math/eigen.c`. Each eigenvector is rescaled so the bilinear form $c^T N c=1$, then the eigenvalues are sorted by real part and then by imaginary part. A bound pole stays on the real axis. For $\theta>0$ the continuum moves to $\mathrm{Im}(E)<0$.
+
 ### Fit, scattering length, and $^3P_0$
 
 A fit minimizes
@@ -429,6 +454,7 @@ Each directory is a complete input, and the matching result file is already in t
 | `test/Spectra-Molecule3/` | Three-body `HYBRID` |
 | `test/Spectra-Yukawa/` | Malfliet–Tjon deuteron and triton |
 | `test/Spectra-EFT/` | Yuan–Liu contact, two- and three-body |
+| `test/Spectra-CSM/` | Complex scaling for OBE, Yukawa, and EFT molecules |
 | `test/Spectra-HALQCD/` | Table reader, including an isospin-keyed three-body file |
 | `test/ScatterTask/` | S-wave effective range |
 | `test/Decay-3P0/` | $\rho\to\pi\pi$ and open-charm charmonium widths |
@@ -439,6 +465,10 @@ Shipped checks, in program units:
 - `test/Decay-3P0/rho_pipi.decay.json` records a width of 79.429 MeV.
 - `test/ScatterTask/dd_scatter.scatter.json` records $a_0=-0.250006$ fm. `lclc_scatter.scatter.json` records $a_0=-0.210000$ fm.
 - `test/Spectra-Yukawa/nn_yukawa.state.json` is the MT-I/III deuteron, binding about $-2.231$ MeV.
+- `test/Spectra-CSM/nn_yukawa_th10.state.json` and `nn_I0_th10.state.json` are that deuteron and the $I=0$ OBE $nn$ ground state at $\theta=10^\circ$. The same bases at $5^\circ$, $15^\circ$, $20^\circ$, and $30^\circ$ keep $\mathrm{Re}(M)$ within $10^{-8}$ GeV of the real-axis masses $1.875653329$ GeV and $1.873769259$ GeV.
+- `test/Spectra-CSM/dd_bind.state.json` is an attractive contact, $C_a=+120$ MeV and $R_c=1$ fm, on the $DD$ masses. It is a bound-pole example, separate from the repulsive Yuan–Liu LEC. The real mass is $3.720905905$ GeV (binding $-13.594$ MeV, RMS $1.418$ fm). At $\theta=10^\circ$ and $20^\circ$ the pole stays on that mass; at $30^\circ$ the real part moves by $0.21$ keV.
+- `test/Spectra-CSM/nnn_yukawa_n10_th10.state.json` and `nnn_yukawa_n10_th20.state.json` are the $L_{\max}=0$ Yukawa three-nucleon ground state at `nmax` 10. The two angles agree with the real-axis mass to about 8 keV.
+- `test/Spectra-CSM/nnn_obe_n8_th10.state.json` uses the same `nmax` 8 OBE three-nucleon basis as `test/Spectra-Molecule3/nnn.state.json`. At $\theta=10^\circ$ the ground mass is $2.805682$ GeV, 10 keV from the real-axis mass $2.805672$ GeV, with width $0.019$ MeV. At $\theta=20^\circ$ the real part moves by 74 keV and the width is $0.10$ MeV.
 - `test/Spectra-QMC/nucleon_qmc.json` is `QMCSTAD_DEFAULT` at $0.16\,\mathrm{fm}^{-3}$ and $T=0$. With every medium coupling equal to 0, $\sigma=0$ and $E/A$ is the Fermi kinetic energy of the free bag.
 
 The HAL QCD sample `param_HAL_V0.json` stores the same Gaussian as the $DD$ contact. It checks the table reader. It is not a lattice HAL QCD potential.

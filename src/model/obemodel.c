@@ -24,6 +24,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <complex.h>
 
 #define OBE_UNPACK(ctx) \
     const argsOBEModel_t *args_model = ((const obe_pot_ctx_t *)(ctx))->model; \
@@ -202,6 +203,112 @@ static double obe_kern_q2c(double m, double lam, double r)
     return d2 * d2 * pc2 - m * m * obe_kern_c(m, lam, r);
 }
 
+/* Complex continuation of the poles. r is r_real * exp(i theta). */
+static double complex obe_pole_c2c(double mu, double complex r)
+{
+    return cexp(-mu * r) / (8.0 * M_PI * mu);
+}
+
+static double complex obe_pole_ss1c(double mu, double complex r)
+{
+    return -mu * mu * cexp(-mu * r) / (12.0 * M_PI * r);
+}
+
+static double complex obe_pole_ss2c(double mu, double complex r)
+{
+    return (2.0 - mu * r) * cexp(-mu * r) / (24.0 * M_PI * r);
+}
+
+static double complex obe_pole_t1c(double mu, double complex r)
+{
+    double complex mur = mu * r;
+    return -(3.0 + 3.0 * mur + mur * mur) * cexp(-mur) / (12.0 * M_PI * r * r * r);
+}
+
+static double complex obe_pole_t2c(double mu, double complex r)
+{
+    return -(1.0 + mu * r) * cexp(-mu * r) / (24.0 * M_PI * r);
+}
+
+/* cabs(r) < 1e-14 uses the same r = 0 limit as the real kernel. */
+static double complex obe_kern_cc(double m, double lam, double complex r)
+{
+    double complex dm, z, sinhc, yuk, sub;
+
+    if (m <= 0.0 || lam <= 0.0) return 0.0;
+    if (cabs(r) < 1e-14) return (lam - m) * (lam - m) / (8.0 * M_PI * lam);
+
+    dm = lam - m;
+    z = 0.5 * dm * r;
+    if (cabs(z) < 1e-8) sinhc = 1.0 + z * z / 6.0;
+    else sinhc = csinh(z) / z;
+    yuk = cexp(-0.5 * (m + lam) * r) * dm * sinhc / (4.0 * M_PI);
+    sub = (lam * lam - m * m) * cexp(-lam * r) / (8.0 * M_PI * lam);
+    return yuk - sub;
+}
+
+static double complex obe_kern_ssc(double m, double lam, double complex r)
+{
+    double complex d2, num;
+
+    if (m <= 0.0 || lam <= 0.0) return 0.0;
+    if (cabs(r) < 1e-14) return (lam - m) * (lam - m) * (lam + 2.0 * m) / (24.0 * M_PI);
+
+    if (cabs(r) * lam < 1e-3) {
+        double l2 = lam * lam, l3 = l2 * lam, l4 = l2 * l2, l5 = l4 * lam;
+        double m2 = m * m, m3 = m2 * m, m4 = m2 * m2, m5 = m4 * m;
+        num = -36.0 * lam * m2
+            + 24.0 * l2 * m2 * r
+            + 6.0 * l5 * r * r
+            - 12.0 * l4 * r
+            + 12.0 * l3
+            - 10.0 * l3 * m2 * r * r
+            + 24.0 * m3
+            - 12.0 * m4 * r
+            + 4.0 * m5 * r * r;
+        return num / (288.0 * M_PI);
+    }
+
+    d2 = lam * lam - m * m;
+    return obe_pole_ss1c(m, r) - obe_pole_ss1c(lam, r) - d2 * obe_pole_ss2c(lam, r);
+}
+
+static double complex obe_kern_tc(double m, double lam, double complex r)
+{
+    double complex d2, num;
+    double m2, m4, l2, l3, l4, l5;
+
+    if (m <= 0.0 || lam <= 0.0 || cabs(r) < 1e-14) return 0.0;
+
+    if (cabs(r) * lam < 1e-3) {
+        m2 = m * m;
+        m4 = m2 * m2;
+        l2 = lam * lam;
+        l3 = l2 * lam;
+        l4 = l2 * l2;
+        l5 = l4 * lam;
+        num = r * (60.0 * l2 * m2
+            + 24.0 * l5 * r
+            - 40.0 * l3 * m2 * r
+            + m4 * (-30.0 + 16.0 * m * r)
+            + 15.0 * l4 * (-2.0 + m2 * r * r));
+        return num / (2880.0 * M_PI);
+    }
+
+    d2 = lam * lam - m * m;
+    return obe_pole_t1c(m, r) - obe_pole_t1c(lam, r) - d2 * obe_pole_t2c(lam, r);
+}
+
+static double complex obe_kern_q2c_c(double m, double lam, double complex r)
+{
+    double complex d2, pc2;
+
+    if (m <= 0.0 || lam <= 0.0) return 0.0;
+    d2 = lam * lam - m * m;
+    pc2 = (cabs(r) < 1e-14) ? 1.0 / (8.0 * M_PI * lam) : obe_pole_c2c(lam, r);
+    return d2 * d2 * pc2 - m * m * obe_kern_cc(m, lam, r);
+}
+
 /* Liu table g → OBE vertex Coupling / PseudovectorCoupling. */
 static double obe_pi_vertex(obe_leg_type_t type, double g_liu)
 {
@@ -276,6 +383,8 @@ static double obe_iso(const argsOBEModel_t *model, int boson)
 
 /*
  * One boson. Coefficients match OBEPotential in the static elastic limit.
+ * The real and complex kernels share this function so the couplings stay
+ * in one place.
  *
  * Scalar:     Vc = −g1 g2 Y                    for every leg pair
  * Vector g g: Vc = +g1 g2 Y                    electric time-component; 0- included
@@ -287,12 +396,15 @@ static double obe_iso(const argsOBEModel_t *model, int boson)
  * −1 for BB and MM (zero or two baryon legs) and +1 for MB (exactly one),
  * which is the contraction of {0, g q} against {0, −(f/m) q_leg}
  * with q2 = −q. eta multiplies MM pion and MM magnetic vector only.
+ *
+ * A zero coefficient does not evaluate its kernel. 0 * NaN would poison
+ * a channel that this boson does not use.
  */
-static void obe_add_exchange(const argsOBEModel_t *model, int boson,
-    double r, double *vc, double *vss, double *vt)
+static void obe_exchange_coeff(const argsOBEModel_t *model, int boson,
+    double *c_yc, double *c_ss, double *c_q2, double *c_t)
 {
     const obe_boson_t *b = &obe_boson[boson];
-    double g1, g2, f1, f2, m, lam, iso, yc, kss, kt, eta;
+    double g1, g2, f1, f2, iso, eta;
     int t1 = model->type1;
     int t2 = model->type2;
     int b1 = obe_leg_baryon(t1);
@@ -301,46 +413,75 @@ static void obe_add_exchange(const argsOBEModel_t *model, int boson,
     int nbaryon;
     double p1, p2, kappa, beta;
 
+    *c_yc = 0.0;
+    *c_ss = 0.0;
+    *c_q2 = 0.0;
+    *c_t = 0.0;
+
     obe_leg_coup(model, boson, 1, &g1, &f1);
     obe_leg_coup(model, boson, 2, &g2, &f2);
 
-    m = b->mass;
-    lam = model->lambda;
     iso = obe_iso(model, boson);
     eta = mm ? model->eta : 1.0;
     if (eta == 0.0) eta = 1.0;
 
-    yc = obe_kern_c(m, lam, r);
-    kss = obe_kern_ss(m, lam, r);
-    kt = obe_kern_t(m, lam, r);
-
     if (b->type == OBE_EX_SCALAR) {
-        *vc += -g1 * g2 * iso * yc;
+        *c_yc = -g1 * g2 * iso;
         return;
     }
 
     if (b->type == OBE_EX_PSEUDOSCALAR) {
         if (!obe_spinning(t1) || !obe_spinning(t2)) return;
         nbaryon = b1 + b2;
-        p1 = b1 ? g1 / m : g1;
-        p2 = b2 ? g2 / m : g2;
+        p1 = b1 ? g1 / b->mass : g1;
+        p2 = b2 ? g2 / b->mass : g2;
         kappa = ((nbaryon == 1) ? 1.0 : -1.0) * p1 * p2 * iso * eta;
-        *vss += kappa * kss;
-        *vt += kappa * kt;
+        *c_ss = kappa;
+        *c_t = kappa;
         return;
     }
 
     /* Static vector: electric g from v0 only; spatial nrGi is zero so the
      * magneton is f/(2M) with no Gordon g. */
-    *vc += g1 * g2 * iso * yc;
+    *c_yc = g1 * g2 * iso;
     if (!obe_spinning(t1) || !obe_spinning(t2)) return;
     if (model->tensor_mass1 <= 0.0 || model->tensor_mass2 <= 0.0) return;
     if (f1 == 0.0 || f2 == 0.0) return;
 
-    /* OBELib: (f1/(2 M1))(f2/(2 M2)); M1 and M2 are per-leg TensorMass. */
+    /* OBELib: (f1/(2 M1))(f2/(2 M2)); M1 and M2 are per-leg TensorMass.
+     * Vss gets β (q² kernel − spin-spin kernel), Vt gets −β × tensor. */
     beta = -f1 * f2 / (4.0 * model->tensor_mass1 * model->tensor_mass2) * iso * eta;
-    *vss += beta * (obe_kern_q2c(m, lam, r) - kss);
-    *vt += -beta * kt;
+    *c_q2 = beta;
+    *c_ss = -beta;
+    *c_t = -beta;
+}
+
+static void obe_add_exchange(const argsOBEModel_t *model, int boson,
+    double r, double *vc, double *vss, double *vt)
+{
+    double c_yc, c_ss, c_q2, c_t;
+    double m = obe_boson[boson].mass;
+    double lam = model->lambda;
+
+    obe_exchange_coeff(model, boson, &c_yc, &c_ss, &c_q2, &c_t);
+    if (c_yc != 0.0) *vc += c_yc * obe_kern_c(m, lam, r);
+    if (c_ss != 0.0) *vss += c_ss * obe_kern_ss(m, lam, r);
+    if (c_q2 != 0.0) *vss += c_q2 * obe_kern_q2c(m, lam, r);
+    if (c_t != 0.0) *vt += c_t * obe_kern_t(m, lam, r);
+}
+
+static void obe_add_exchange_c(const argsOBEModel_t *model, int boson,
+    double complex z, double complex *vc, double complex *vss, double complex *vt)
+{
+    double c_yc, c_ss, c_q2, c_t;
+    double m = obe_boson[boson].mass;
+    double lam = model->lambda;
+
+    obe_exchange_coeff(model, boson, &c_yc, &c_ss, &c_q2, &c_t);
+    if (c_yc != 0.0) *vc += c_yc * obe_kern_cc(m, lam, z);
+    if (c_ss != 0.0) *vss += c_ss * obe_kern_ssc(m, lam, z);
+    if (c_q2 != 0.0) *vss += c_q2 * obe_kern_q2c_c(m, lam, z);
+    if (c_t != 0.0) *vt += c_t * obe_kern_tc(m, lam, z);
 }
 
 void obe_radial(const argsOBEModel_t *model, double r, double *vc, double *vss, double *vt)
@@ -351,6 +492,21 @@ void obe_radial(const argsOBEModel_t *model, double r, double *vc, double *vss, 
     if (model != NULL && model->lambda > 0.0) {
         for (i = 0; i < OBE_NBOSON; i++) {
             obe_add_exchange(model, i, r, &c, &ss, &t);
+        }
+    }
+    if (vc) *vc = c;
+    if (vss) *vss = ss;
+    if (vt) *vt = t;
+}
+
+void obe_radial_c(const argsOBEModel_t *model, complex z, complex *vc, complex *vss, complex *vt)
+{
+    int i;
+    double complex c = 0.0, ss = 0.0, t = 0.0;
+
+    if (model != NULL && model->lambda > 0.0) {
+        for (i = 0; i < OBE_NBOSON; i++) {
+            obe_add_exchange_c(model, i, z, &c, &ss, &t);
         }
     }
     if (vc) *vc = c;

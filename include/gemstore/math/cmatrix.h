@@ -26,14 +26,11 @@ cmatrix_t cmatrix_init(int row, int col);
 /* Initialize a matrix with random values between -1 and 1 */
 cmatrix_t cmatrix_random(int row, int col);
 
+/* (M + M^T) / 2. No complex conjugate: this is symmetry, not Hermitian. */
+void cmatrix_symmetrize(cmatrix_t *mat);
+
 /* Calculate the inverse of a matrix */
 void cmatrix_inverse(const cmatrix_t *mat, cmatrix_t *imat);
-
-/* Calculate the inverse of a lower triangular matrix */
-void cmatrix_inverse_lowertri(const cmatrix_t *mat, cmatrix_t *imat);
-
-/* Perform Cholesky decomposition S = L * L^T with lower triangular matrix L */
-void cmatrix_cholesky_decomp(const cmatrix_t *matS, cmatrix_t *matL);
 
 /* Transpose a matrix */
 void cmatrix_transpose(const cmatrix_t *mat, cmatrix_t *tmat);

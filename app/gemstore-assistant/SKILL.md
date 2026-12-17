@@ -1,13 +1,13 @@
 ---
 name: gemstore-assistant
-description: Expert agent for running hadron spectroscopy simulations using the gemstore program. Handles JSON input generation for the current parser, meson and baryon GEM/SHO spectra, two-body molecular GEM (MOLECUL2 with OBESTAT, YUKAWA, EFTCONT, or HALQCD), three-body molecular GEM (MOLECUL3 + HYBRID of those pair models), MIT bag spectra (BAG + BAGMIT with NONE or CMI), in-medium QMC on that bag (QMCSTAD and QMCMOD at rho_b and temp), built-in GISCREEN meson fits (FITTING), S-wave scattering lengths (SCATTER), single-SHO 3P0 widths (3P0DECAY + QPC3P0), basis selection, preset or custom parameter-file models, potential/wavefunction output control, and structured JSON + text outputs.
+description: Expert agent for running hadron spectroscopy simulations using the gemstore program. Handles JSON input generation for the current parser, meson and baryon GEM/SHO spectra, two-body molecular GEM (MOLECUL2 with OBESTAT, YUKAWA, EFTCONT, or HALQCD), three-body molecular GEM (MOLECUL3 + HYBRID of those pair models), MIT bag spectra (BAG + BAGMIT with NONE or CMI), in-medium QMC on that bag (QMCSTAD and QMCMOD at rho_b and temp), built-in GISCREEN meson fits (FITTING), S-wave scattering lengths (SCATTER), single-SHO 3P0 widths (3P0DECAY + QPC3P0), basis selection, preset or custom parameter-file models, potential/wavefunction output control, complex scaling of MOLECUL2 and MOLECUL3 spectra through basis.theta, and structured JSON + text outputs.
 license: MIT
 compatibility: opencode
 metadata:
   audience: researchers, hadron physicists, computational particle physics
   domain: hadron spectroscopy, quark models, Gaussian expansion method
   tools: bash, file operations, subprocess execution
-  keywords: gemstore, hadron spectroscopy, JSON input, GISCREEN, GISTRING, GISTRING_BARYON, NRSTRING, NRSCREEN, BAGMIT, BAG, QMCSTAD, QMCMOD, QMCSTAD_DEFAULT, QMCSTAD_CUSTOM, QMCMOD_CUSTOM, QMC, quark-meson coupling, rho_b, CMI, NONE, MIT bag, tetraquark, pentaquark, hexaquark, meson spectra, baryon spectra, MOLECUL2, MOLECUL3, HYBRID, OBESTAT, OBE, YUKAWA, YUKAWA_MT13, EFTCONT, EFTCONT_CUSTOM, HALQCD, HALQCD_CUSTOM, Dstar Xi, molecular states, FITTING, fit.target, SCATTER, scattering length, effective range, GISCREEN_CCBAR, charmonium, bottomonium, GEM, SHO, QPC3P0, QPC3P0_CUSTOM, 3P0, 3P0DECAY, custom parameter file, print section, potential output, wavefunction output
+  keywords: gemstore, hadron spectroscopy, JSON input, GISCREEN, GISTRING, GISTRING_BARYON, NRSTRING, NRSCREEN, BAGMIT, BAG, QMCSTAD, QMCMOD, QMCSTAD_DEFAULT, QMCSTAD_CUSTOM, QMCMOD_CUSTOM, QMC, quark-meson coupling, rho_b, CMI, NONE, MIT bag, tetraquark, pentaquark, hexaquark, meson spectra, baryon spectra, MOLECUL2, MOLECUL3, HYBRID, OBESTAT, OBE, YUKAWA, YUKAWA_MT13, EFTCONT, EFTCONT_CUSTOM, HALQCD, HALQCD_CUSTOM, Dstar Xi, molecular states, FITTING, fit.target, SCATTER, scattering length, effective range, GISCREEN_CCBAR, charmonium, bottomonium, GEM, SHO, QPC3P0, QPC3P0_CUSTOM, 3P0, 3P0DECAY, custom parameter file, print section, potential output, wavefunction output, scale, theta, complex scaling, ZGEEV
 ---
 
 # Gemstore Hadron Spectra Skill
@@ -165,7 +165,7 @@ Examples:
 
 Basis-specific required parameters:
 
-- `GEM`: `nmax`, `rmax`, `rmin`
+- `GEM`: `nmax`, `rmax`, `rmin`. Optional `theta` (degrees) is the complex-scaling angle; omit it or write 0 for a real spectrum
 - `SHO`: `nmax`, `beta`
 - `CMI`: `color` array and `spin` array (see `templates/bag_spectra_template.md`)
 - `NONE`: no extra fields
@@ -282,6 +282,23 @@ Inside `system` provide `type1`–`type3`, `m1`–`m3`, `t1`–`t3`, `J`, `P`, `
 - `"print":{"wfn":"true"}` writes `<project>.basis.dat` (`i c nrho nlam lrho llam L sij jl tij T coe`) and `<project>.wfn.N.dat` as coefficient lines. It does not write \(R(r)\). `"print":{"pot":"true"}` writes the pair potential with the two-body column layout of that pair model
 - Run from the directory that holds the three pair parameter files. Use distinct `project` names so `.state.json` files do not overwrite each other
 
+### Complex scaling
+
+Optional `basis.theta` on a `GEM` basis, in degrees. One file holds one angle. Do not invent a task, a basis name, or a `scale` object.
+
+```json
+"basis": { "type": "GEM", "nmax": 20, "rmax": 10.0, "rmin": 0.1, "theta": 20 }
+```
+
+- Omit `theta`, or set it to 0, and the real drivers run. The parser reads it with the GEM numbers and defaults a missing value to 0
+- Nonzero `theta` builds \(H(\theta)=\sum_i m_i+e^{-2i\theta}T+V(r e^{i\theta})\) on the real GEM basis. Masses are not scaled. Both Jacobi momenta share the angle. The overlap stays real. Width \(\Gamma=-2\mathrm{Im}(E)\)
+- A nonzero angle is `SPECTRA` for `MOLECUL2` or `MOLECUL3` only. Models: `OBESTAT`, `YUKAWA`, `EFTCONT`. `HALQCD` is rejected when `theta` is nonzero. `MOLECUL3` still needs `HYBRID`. `SHO`, `CMI`, and `NONE` reject the field
+- \(|\theta|<90^\circ\) for Yukawa and OBE. \(|\theta|<45^\circ\) if the two-body model or any three-body pair is `EFTCONT`. Negative `theta` is allowed inside that bound
+- Meson, baryon, bag, and `FITTING` GEM files reject a nonzero `theta`. `SCATTER` and `3P0DECAY` have no basis
+- Put each angle in its own JSON. Examples live in `test/Spectra-CSM/`. Run `--compute` from that directory
+- `print.pot` `"true"` still writes the unscaled real potential. `print.wfn` `"true"` writes `# i re im`. Three-body also writes `<project>.basis.dat`. Those coefficients are the full basis
+- The solver is LAPACK `ZGEEV`. A bound pole stays at \(\mathrm{Im}(E)\approx 0\). For \(\theta>0\) the continuum imaginary part is negative. The attractive contact `dd_bind` (\(C_a=+120\) MeV, not the Yuan–Liu LEC) is stable through \(30^\circ\) at `nmax` 20. The Yukawa and OBE two-body ground states at \(5^\circ\) through \(30^\circ\) stay on the real-axis masses. Three-nucleon OBE at the real-spectrum basis `nmax` 8 is `nnn_obe_n8_th10`: ground mass \(2.805682\) GeV, 10 keV from `test/Spectra-Molecule3/nnn`, width \(0.019\) MeV. At \(20^\circ\) that real part moves by 74 keV.
+
 ## Available gemstore CLI
 
 ```bash
@@ -306,6 +323,7 @@ No spectrum file echoes `project`, `task`, `model`, `system`, `basis`, or a `gen
 - `MESON` and `MOLECUL2` `<project>.state.json`: `{ "states": [ { "index", "mass", "rms_radius", "eigenvector" } ] }`. Mass GeV, RMS fm. Meson eigenvector length is `nmax`. Two-body eigenvector length is `nch * nmax`. `Ebind` is not in the file. Compute it as `mass - (m1+m2)` from the input.
 - `BARYON` `<project>.state.json`: `{ "states": [ { "index", "mass", "rms_r12", "rms_r13", "rms_r23", "eigenvector" } ] }`. No `rms_radius`.
 - `MOLECUL3` `<project>.state.json`: root `threshold`, then `states[]` with `index`, `mass`, `ebind`, `rms_r12`, `rms_r13`, `rms_r23`, `eigenvector`. `ebind` is GeV. No `rms_radius`.
+- Complex scaling (`basis.theta` nonzero): root `theta` (degrees) and `threshold`. Each state has `index`, `mass` (real GeV), `mass_im`, `ebind`, `ebind_im`, `width` (GeV, \(-2\times\)`mass_im`), `coeff_re`, `coeff_im`. No RMS and no `eigenvector`. `ebind` is \(\mathrm{Re}(M)-(m_1+m_2)\) or \(\mathrm{Re}(M)-(m_1+m_2+m_3)\). This layout is used for both `MOLECUL2` and `MOLECUL3`.
 - `BAG` / QMC `<project>.state.json`: optional root `configuration`. `states[]`: `index`, `st` when finite, `mass`, `R` (GeV^-1), `x` (four numbers), `eigenvector` of `{color, s12, s34, s123, s45, s456, st, st3, c}` for `CMI`, or `{c}` for `NONE`. QMC adds root `sigma`, `omega`, `B`, `mn_star`, `m_free`, `m_nucleon`, `R_nucleon`, `rho_s`, `mu`, `eps`, `press`, `ebind`. That `ebind` is \(E/A\) in GeV, not a molecular binding.
 - `FITTING` `<project>.fit.json`: `target`, `model`, `system`, `basis`, `mass_unit` = `MeV`, `chi2`, `edm`, `valid`, `parameters[]` of `{name, value, error, fixed}`, `states[]` of `{name, mass_calc, mass_exp, residual}`.
 - `SCATTER` `<project>.scatter.json`: `mu`, `a0`, `r0` only.
@@ -316,6 +334,7 @@ Text dumps when the matching `print` flag is the string `"true"`:
 - Meson `.pot.dat`: `r`, `V`, 0.01–10 fm. Meson `.wfn.N.dat`: `r`, `R`, `u=rR`, `r^2|R|^2`, from 0.01 fm to max(10, `rmax`) fm. SHO has no `rmax`, so the upper limit stays 10 fm.
 - Two-body `.pot.dat`: `r`, `Vc`, `Vss`, `Vt`, `V` on 0.01–10 fm. `HALQCD` columns are `r`, `V0`, `Vsig`, `VT`, `V1S0=V0-3 Vsig`, in GeV. Two-body `.wfn.N.dat`: one radial column per partial wave on the meson radial grid.
 - Baryon and three-body `.wfn.N.dat` are expansion coefficients plus `.basis.dat`. They are not \(R(r)\).
+- Complex scaling `.wfn.N.dat` is `# i re im` for both two-body and three-body. Three-body also writes `.basis.dat`. `print.pot` remains the unscaled real potential.
 - Bag and QMC write neither `.pot.dat` nor `.wfn.N.dat`.
 
 ## Workflow
@@ -326,6 +345,7 @@ Text dumps when the matching `print` flag is the string `"true"`:
 - If the user asks to fit, set `task` to `FITTING` and choose `fit.target` from the six `GISCREEN_*` names. Write `project`, `task`, `basis`, and `fit` only. Do not ask the user for a mass table.
 - If the user asks for a scattering length or effective range, set `task` to `SCATTER`. Write `project`, `model`, and `system` only. Do not write `basis` or `print`. Do not answer with a GEM mass.
 - If the user asks for a decay width or a \(^3P_0\) amplitude, set `task` to `3P0DECAY`. Write `project`, `model`, and `system` only. One SHO per meson. Do not run `SPECTRA` and do not fold a GEM eigenvector into the width.
+- If the user asks for complex scaling, ABC scaling, or a complex-rotated molecule spectrum, keep `task` `SPECTRA` and basis `GEM`, and set `basis.theta` in degrees. One angle per file. Use `OBESTAT`, `YUKAWA`, or `EFTCONT` only. Do not set `theta` on `HALQCD`, a meson, a baryon, a bag, a fit, a scatter run, or a decay, and do not write a `scale` object.
 - For a meson spectrum extract `S`, `L`, `J`. For a baryon extract `J`, `P`, `sym12` (flavor symmetry of quarks 1 and 2), and `Lmax`. Do not write `jl`. For a bag extract `nn,ns,nc,nb`, `NONE` versus `CMI`, and the full color and spin lists when mixing. For QMC also extract `QMCSTAD` versus `QMCMOD`, `rho_b`, and `temp`. For a two-body molecule extract the two legs, physical masses, `t1`, `t2`, `I`, `J`, and lowest `L`; put `cc1`, `cc2`, and `eta` in the OBESTAT parameter file. A named antimeson gets nonzero `cc` on that meson leg, except \(\bar K^*\) in arXiv:2008.07389, which stays `0`. A `DIRAC` or `SPIN32` `cc` stays `0`. An elastic spin-3/2 baryon is `SPIN32`. Do not build a \(P\leftrightarrow P^*\) transition or a \(\Sigma_c\leftrightarrow\Sigma_c^*\) transition. For a three-body molecule extract the three legs, masses, `t1`, `t2`, `t3`, `J`, `P`, `I`, and `Lmax`. Do not use `sym12` to set molecular Pauli.
 - Detect task type.
 - Detect requested model. For a fit, take the model from `fit.target`.
@@ -365,6 +385,7 @@ Text dumps when the matching `print` flag is the string `"true"`:
 - For `*_CUSTOM`, always include `model.file`.
 - For `FITTING`, `fit.target` is the dataset key. Do not write `model`, `system`, or `print`.
 - For `SCATTER`, do not write `basis` or `print`. The system is `MOLECUL2` and `L` is 0. Report `mu`, `a0`, and `r0` from `<project>.scatter.json`. Do not take them from a GEM mass.
+- Complex scaling uses `basis.theta` on a `MOLECUL2` or `MOLECUL3` `GEM` spectrum. Read `mass`, `mass_im`, `ebind`, and `width` from the complex state file. Do not look up `rms_radius` or `eigenvector` on that file. Width in the file is GeV; the terminal table prints it in MeV.
 
 ## Example Requests
 
@@ -379,5 +400,6 @@ Text dumps when the matching `print` flag is the string `"true"`:
 - "Bag tetraquark ccnn with tetra11 and tetra88, complete spin set in st = 0, 1, 2"
 - "D* Ξ I=0 1/2− molecular GEM with Liu Table II couplings and Λ=1.10 GeV"
 - "Scattering length of the Yuan–Liu DD contact, no GEM basis"
+- "Complex scaling of the MT-I/III deuteron at 20 degrees"
 
 When this skill is triggered, generate the exact JSON input, run `gemstore --compute <file>`, and report the resulting physics output cleanly, mentioning any generated `.pot.dat` or `.wfn.N.dat` files.

@@ -49,7 +49,7 @@ void print_copyright()
     printf("\n");
     printf("GEMSTORE - Hadron Spectroscopy Simulation Tools\n");
     printf("\n");
-    printf("Version: 1.5\n");
+    printf("Version: 1.6\n");
     printf("\n");
     printf("Copyright (C) 2026, Wen-Xuan Zhang <serialcore@outlook.com>\n");
     printf("\n");
@@ -148,9 +148,9 @@ void print_input_parameters(const argsInput_t *input)
         printf("Basis Parameters:\n");
         printf("  Basis Type:           %-50s\n", basis_type_str[input->basis]);
         if (input->basis == BASIS_GEM) {
-            printf("  Number of Gaussians (nmax): %-46d\n", input->nmax);
-            printf("  Minimum Range (rmin):       %-46.6f fm\n", input->rmin);
-            printf("  Maximum Range (rmax):       %-46.6f fm\n", input->rmax);
+            printf("  Number of Gaussians (nmax): %-44d\n", input->nmax);
+            printf("  Minimum Range (rmin):       %-44.6f fm\n", input->rmin);
+            printf("  Maximum Range (rmax):       %-44.6f fm\n", input->rmax);
         }
         if (input->basis == BASIS_SHO) {
             printf("  Number of Oscillators (nmax): %-44d\n", input->nmax);
@@ -169,6 +169,9 @@ void print_input_parameters(const argsInput_t *input)
                 printf("    %d  s12=%.1f s34=%.1f s123=%.1f s45=%.1f s456=%.1f st=%.1f st3=%.1f\n",
                     i + 1, ch->s12, ch->s34, ch->s123, ch->s45, ch->s456, ch->st, ch->st3);
             }
+        }
+        if (input->theta != 0.0) {
+            printf("  Complex scaling theta:      %-44.6f deg\n", input->theta);
         }
         printf("\n");
     }
@@ -440,11 +443,16 @@ void print_input_parameters(const argsInput_t *input)
 }
 
 void print_meson_spectra(const array_t *eigenvalue, const matrix_t *eigenvector, const matrix_t *overlap, 
-    const array_t *rms12, int len)
+    const array_t *rms12, int nshow)
 {
+    int len;
+
     if (eigenvalue == NULL || eigenvector == NULL || overlap == NULL || rms12 == NULL) {
         return;
     }
+    len = eigenvalue->len;
+    if (len < 1 || eigenvalue->value == NULL) return;
+    if (nshow <= 0 || nshow > len) nshow = len;
 
     printf("\n");
     printf("================================================================================\n");
@@ -477,7 +485,7 @@ void print_meson_spectra(const array_t *eigenvalue, const matrix_t *eigenvector,
         "State", "Mass(GeV)", "RMS(fm)", "max|c|", "c^T N c");
     printf("------+-----------+-----------+-----------+--------------\n");
 
-    /* Print each state's information */
+    /* Print nshow rows. The norm sum still covers every eigenvalue. */
     for (int n = 0; n < len; n++) {
         double norm = 0.0;
         double maxc = 0.0;
@@ -489,9 +497,13 @@ void print_meson_spectra(const array_t *eigenvalue, const matrix_t *eigenvector,
         }
         norm = matrix_expect(eigenvector, n, overlap);
         total_norm += norm;
-        
+        if (n >= nshow) continue;
+
         printf("%-6d%-12.6f%-12.6f%-12.6f%-15.10f\n",
             n+1, eigenvalue->value[n], rms12->value[n], maxc, norm);
+    }
+    if (nshow < len) {
+        printf("  ... %d more states in the .state.json file\n", len - nshow);
     }
 
     printf("\n");
@@ -506,11 +518,16 @@ void print_meson_spectra(const array_t *eigenvalue, const matrix_t *eigenvector,
 }
 
 void print_mol2_spectra(const array_t *eigenvalue, const matrix_t *eigenvector, const matrix_t *overlap,
-    const array_t *rms12, double threshold, int len)
+    const array_t *rms12, double threshold, int nshow)
 {
+    int len;
+
     if (eigenvalue == NULL || eigenvector == NULL || overlap == NULL || rms12 == NULL) {
         return;
     }
+    len = eigenvalue->len;
+    if (len < 1 || eigenvalue->value == NULL) return;
+    if (nshow <= 0 || nshow > len) nshow = len;
 
     printf("\n");
     printf("================================================================================\n");
@@ -554,9 +571,13 @@ void print_mol2_spectra(const array_t *eigenvalue, const matrix_t *eigenvector, 
         }
         norm = matrix_expect(eigenvector, n, overlap);
         total_norm += norm;
+        if (n >= nshow) continue;
         printf("%-6d%-12.6f%-12.6f%-12.6f%-12.6f%-15.10f\n",
             n + 1, eigenvalue->value[n], eigenvalue->value[n] - threshold,
             rms12->value[n], maxc, norm);
+    }
+    if (nshow < len) {
+        printf("  ... %d more states in the .state.json file\n", len - nshow);
     }
 
     printf("\n");
@@ -573,11 +594,16 @@ void print_mol2_spectra(const array_t *eigenvalue, const matrix_t *eigenvector, 
 }
 
 void print_baryon_spectra(const array_t *eigenvalue, const matrix_t *eigenvector, const matrix_t *overlap,
-    const array_t *rms12, const array_t *rms13, const array_t *rms23, int len)
+    const array_t *rms12, const array_t *rms13, const array_t *rms23, int nshow)
 {
+    int len;
+
     if (eigenvalue == NULL || eigenvector == NULL || overlap == NULL) {
         return;
     }
+    len = eigenvalue->len;
+    if (len < 1 || eigenvalue->value == NULL) return;
+    if (nshow <= 0 || nshow > len) nshow = len;
 
     printf("\n");
     printf("================================================================================\n");
@@ -593,7 +619,6 @@ void print_baryon_spectra(const array_t *eigenvalue, const matrix_t *eigenvector
         "State", "Mass(GeV)", "r12(fm)", "r13(fm)", "r23(fm)", "max|c|", "c^T N c");
     printf("------+-----------+---------+---------+---------+-----------+--------------\n");
 
-    int nshow = 20;
     for (int n = 0; n < len; n++) {
         double norm = 0.0;
         double maxc = 0.0;
@@ -631,11 +656,16 @@ void print_baryon_spectra(const array_t *eigenvalue, const matrix_t *eigenvector
 }
 
 void print_mol3_spectra(const array_t *eigenvalue, const matrix_t *eigenvector, const matrix_t *overlap,
-    const array_t *rms12, const array_t *rms13, const array_t *rms23, double threshold, int len)
+    const array_t *rms12, const array_t *rms13, const array_t *rms23, double threshold, int nshow)
 {
+    int len;
+
     if (eigenvalue == NULL || eigenvector == NULL || overlap == NULL) {
         return;
     }
+    len = eigenvalue->len;
+    if (len < 1 || eigenvalue->value == NULL) return;
+    if (nshow <= 0 || nshow > len) nshow = len;
 
     printf("\n");
     printf("================================================================================\n");
@@ -654,7 +684,6 @@ void print_mol3_spectra(const array_t *eigenvalue, const matrix_t *eigenvector, 
         "State", "Mass(GeV)", "Ebind(GeV)", "r12(fm)", "r13(fm)", "r23(fm)", "max|c|", "c^T N c");
     printf("------+-----------+----------+---------+---------+---------+-----------+--------------\n");
 
-    int nshow = 20;
     for (int n = 0; n < len; n++) {
         double norm = 0.0;
         double maxc = 0.0;
@@ -691,6 +720,76 @@ void print_mol3_spectra(const array_t *eigenvalue, const matrix_t *eigenvector, 
     printf("  Binding range:       %.6f - %.6f GeV\n",
         min_mass - threshold, max_mass - threshold);
     printf("  Total c^T N c:       %.10f\n", total_norm);
+    printf("\n");
+}
+
+void print_csm_spectra(const char *title, double theta,
+    const carray_t *eigenvalue, const cmatrix_t *eigenvector, const matrix_t *overlap,
+    double threshold, int nshow)
+{
+    int len, n, shown;
+    double min_re, max_re;
+
+    if (title == NULL) title = "COMPLEX SCALING";
+    if (eigenvalue == NULL || eigenvalue->value == NULL || eigenvector == NULL || eigenvector->value == NULL) return;
+
+    len = eigenvalue->len;
+    if (len < 1) return;
+    if (nshow <= 0 || nshow > len) nshow = len;
+    min_re = creal(eigenvalue->value[0]);
+    max_re = min_re;
+
+    printf("\n");
+    printf("================================================================================\n");
+    printf("                     %s\n", title);
+    printf("================================================================================\n");
+    printf("\n");
+    printf("  theta:               %.6f deg\n", theta);
+    printf("  Threshold:           %.6f GeV\n", threshold);
+    printf("  Ebind = Re(mass) - threshold. Width = -2 Im(mass), shown in MeV.\n");
+    printf("  c^T N c is bilinear. There is no RMS on this path.\n");
+    printf("\n");
+    printf("%-6s %-12s %-12s %-12s %-14s %-10s %s\n",
+        "State", "ReM(GeV)", "ImM(GeV)", "Ebind", "WidthMeV", "max|c|", "c^T N c");
+    printf("------+------------+------------+------------+--------------+----------+-----------------\n");
+
+    shown = 0;
+    for (n = 0; n < len; n++) {
+        double complex energy = eigenvalue->value[n];
+        double re = creal(energy);
+        double im = cimag(energy);
+        double maxc = 0.0;
+        double complex norm = 0.0;
+        int i, j;
+
+        if (re < min_re) min_re = re;
+        if (re > max_re) max_re = re;
+        for (i = 0; i < eigenvector->col; i++) {
+            double cabs_i = cabs(eigenvector->value[n][i]);
+            if (cabs_i > maxc) maxc = cabs_i;
+        }
+        if (overlap != NULL && overlap->value != NULL) {
+            for (i = 0; i < eigenvector->col && i < overlap->row; i++) {
+                for (j = 0; j < eigenvector->col && j < overlap->col; j++) {
+                    norm += eigenvector->value[n][i] * overlap->value[i][j] * eigenvector->value[n][j];
+                }
+            }
+        }
+        if (n >= nshow) {
+            printf("  ... %d more states in the .state.json file\n", len - nshow);
+            break;
+        }
+        shown++;
+        printf("%-6d %-12.6f %-12.6f %-12.6f %-14.6f %-10.6f % .6f%+.6fi\n",
+            n + 1, re, im, re - threshold, -2.0 * im * 1000.0, maxc,
+            creal(norm), cimag(norm));
+    }
+
+    printf("\n");
+    printf("GLOBAL STATISTICS:\n");
+    printf("  Number of states:    %d\n", len);
+    printf("  Printed:             %d\n", shown);
+    printf("  Re(mass) range:      %.6f - %.6f GeV\n", min_re, max_re);
     printf("\n");
 }
 

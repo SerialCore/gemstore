@@ -11,6 +11,7 @@
 #include <gemstore/model/cbaryon.h>
 #include <gemstore/model/cmol2.h>
 #include <gemstore/model/cmol3.h>
+#include <gemstore/model/cscale.h>
 #include <gemstore/model/ykwmodel.h>
 #include <gemstore/model/eftmodel.h>
 #include <gemstore/model/halmodel.h>
@@ -83,7 +84,7 @@ void compute_spectra_meson(const argsInput_t *input)
         }
 
         interpolate_divergence(rms12.value, rms12.len);
-        print_meson_spectra(&eigenvalue, &eigenvector, &overlap, &rms12, eigenvalue.len);
+        print_meson_spectra(&eigenvalue, &eigenvector, &overlap, &rms12, 0);
         write_meson_spectra(input, &eigenvalue, &rms12, &eigenvector, eigenvalue.len);
 
         if (input->print_pot) {
@@ -116,7 +117,7 @@ void compute_spectra_meson(const argsInput_t *input)
         }
 
         interpolate_divergence(rms12.value, rms12.len);
-        print_meson_spectra(&eigenvalue, &eigenvector, &overlap, &rms12, eigenvalue.len);
+        print_meson_spectra(&eigenvalue, &eigenvector, &overlap, &rms12, 0);
         write_meson_spectra(input, &eigenvalue, &rms12, &eigenvector, eigenvalue.len);
 
         if (input->print_pot) {
@@ -162,7 +163,7 @@ void compute_spectra_baryon(const argsInput_t *input)
         }
         baryon_gimodel_GEM(input, &args_model, &args_dynmc, &eigenvalue, &eigenvector, &overlap, &rms12, &rms13, &rms23);
 
-        print_baryon_spectra(&eigenvalue, &eigenvector, &overlap, &rms12, &rms13, &rms23, eigenvalue.len);
+        print_baryon_spectra(&eigenvalue, &eigenvector, &overlap, &rms12, &rms13, &rms23, 20);
         write_baryon_spectra(input, &eigenvalue, &eigenvector, &rms12, &rms13, &rms23, eigenvalue.len);
 
         if (input->print_pot) {
@@ -243,7 +244,7 @@ void compute_spectra_mol2(const argsInput_t *input)
         mol2_obestat_GEM(input, &args_model, &args_dynmc, &eigenvalue, &eigenvector, &overlap, &rms12);
     }
 
-    print_mol2_spectra(&eigenvalue, &eigenvector, &overlap, &rms12, input->m1 + input->m2, eigenvalue.len);
+    print_mol2_spectra(&eigenvalue, &eigenvector, &overlap, &rms12, input->m1 + input->m2, 0);
     write_meson_spectra(input, &eigenvalue, &rms12, &eigenvector, eigenvalue.len);
 
     if (input->print_pot) {
@@ -298,10 +299,10 @@ void compute_spectra_mol3(const argsInput_t *input)
     }
 
     threshold = input->m1 + input->m2 + input->m3;
-    mol3_hybrid_GEM(input, &eigenvalue, &eigenvector, &overlap, &rms12, &rms13, &rms23);
+    mol3_hybrid_GEM(input, &eigenvalue, &eigenvector, &overlap, &rms12, &rms13, &rms23, NULL);
 
     print_mol3_spectra(&eigenvalue, &eigenvector, &overlap, &rms12, &rms13, &rms23,
-        threshold, eigenvalue.len);
+        threshold, 20);
     write_mol3_spectra(input, &eigenvalue, &eigenvector, &rms12, &rms13, &rms23,
         threshold, eigenvalue.len);
 
@@ -315,6 +316,107 @@ void compute_spectra_mol3(const argsInput_t *input)
     array_free(&rms23);
     matrix_free(&eigenvector);
     matrix_free(&overlap);
+}
+
+void compute_spectra_csm(const argsInput_t *input)
+{
+    if (input->theta == 0.0) {
+        fprintf(stderr, "Error: compute_spectra_csm is the scaled path. theta == 0 stays on the real driver.\n");
+        exit(1);
+    }
+
+    if (input->system == SYSTEM_MOLECUL2) {
+        int nmax = input->nmax;
+        int nch = mol2_channel_count(input);
+        int ntot = nch * nmax;
+        csm_spectrum_t spec = {0};
+        matrix_t cover = {0};
+        argsOBEModel_t args_model;
+        argsYKWModel_t ykw_model;
+        argsEFTModel_t eft_model;
+
+        if (input->model != MODEL_OBESTAT && input->model != MODEL_YUKAWA
+            && input->model != MODEL_EFTCONT && input->model != MODEL_HALQCD) {
+            fprintf(stderr, "Error: MOLECUL2 SPECTRA supports OBESTAT, YUKAWA, EFTCONT, and HALQCD.\n");
+            exit(1);
+        }
+        if (input->basis != BASIS_GEM) {
+            fprintf(stderr, "Error: MOLECUL2 SPECTRA currently supports GEM basis only.\n");
+            exit(1);
+        }
+        if (input->m1 <= 0.0 || input->m2 <= 0.0) {
+            fprintf(stderr, "Error: MOLECUL2 needs positive physical masses m1 and m2.\n");
+            exit(1);
+        }
+        if (nch < 1 || ntot < 1) {
+            fprintf(stderr, "Error: MOLECUL2 has no partial-wave channels for this J, L");
+            if (input->type1 == input->type2 && fabs(input->m1 - input->m2) < 1e-9) {
+                fprintf(stderr, " (identical-leg Fermi/Bose emptied the list)");
+            }
+            fprintf(stderr, ".\n");
+            exit(1);
+        }
+
+        mol2_csm_GEM(input, &spec, &cover);
+        print_csm_spectra("TWO-BODY MOLECULE COMPLEX SCALING", input->theta,
+            &spec.eval, &spec.evec, &cover, input->m1 + input->m2, 0);
+        write_csm_spectra(input, &spec.eval, &spec.evec, input->m1 + input->m2);
+        if (input->print_pot) {
+            if (input->model == MODEL_YUKAWA) {
+                ykw_model = argsYKWModel_from(input, 0);
+                write_mol2_ykw_pot(input, &ykw_model);
+            }
+            else if (input->model == MODEL_EFTCONT) {
+                eft_model = argsEFTModel_from(input, 0);
+                write_mol2_eft_pot(input, &eft_model);
+            }
+            else if (input->model == MODEL_OBESTAT) {
+                args_model = argsOBEModel_from(input, 0);
+                write_mol2_obe_pot(input, &args_model);
+            }
+        }
+        if (spec.eval.value != NULL) carray_free(&spec.eval);
+        if (spec.evec.value != NULL) cmatrix_free(&spec.evec);
+        if (cover.value != NULL) matrix_free(&cover);
+    }
+    else if (input->system == SYSTEM_MOLECUL3) {
+        csm_spectrum_t spec = {0};
+        matrix_t overlap = {0};
+        double threshold;
+
+        if (input->model != MODEL_HYBRID) {
+            fprintf(stderr, "Error: MOLECUL3 SPECTRA supports HYBRID pair models only.\n");
+            exit(1);
+        }
+        if (input->basis != BASIS_GEM) {
+            fprintf(stderr, "Error: MOLECUL3 SPECTRA currently supports GEM basis only.\n");
+            exit(1);
+        }
+        if (input->m1 <= 0.0 || input->m2 <= 0.0 || input->m3 <= 0.0) {
+            fprintf(stderr, "Error: MOLECUL3 needs positive physical masses m1, m2, and m3.\n");
+            exit(1);
+        }
+        if (input->nmax < 1) {
+            fprintf(stderr, "Error: MOLECUL3 needs nmax >= 1.\n");
+            exit(1);
+        }
+
+        threshold = input->m1 + input->m2 + input->m3;
+        mol3_hybrid_GEM(input, NULL, NULL, &overlap, NULL, NULL, NULL, &spec);
+        print_csm_spectra("THREE-BODY MOLECULE COMPLEX SCALING", input->theta,
+            &spec.eval, &spec.evec, &overlap, threshold, 20);
+        write_csm_spectra(input, &spec.eval, &spec.evec, threshold);
+        if (input->print_pot) {
+            write_mol3_pot(input);
+        }
+        if (spec.eval.value != NULL) carray_free(&spec.eval);
+        if (spec.evec.value != NULL) cmatrix_free(&spec.evec);
+        if (overlap.value != NULL) matrix_free(&overlap);
+    }
+    else {
+        fprintf(stderr, "Error: complex scaling is available for MOLECUL2 and MOLECUL3 spectra.\n");
+        exit(1);
+    }
 }
 
 void compute_scatter(const argsInput_t *input)

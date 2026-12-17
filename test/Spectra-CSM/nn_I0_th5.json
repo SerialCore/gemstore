@@ -1,0 +1,33 @@
+{
+  "project": "nn_I0_th5",
+  "task": "SPECTRA",
+  "model": {
+    "type": "OBESTAT",
+    "param": "OBESTAT_CUSTOM",
+    "file": "param_OBESTAT_nn.json"
+  },
+  "system": {
+    "type": "MOLECUL2",
+    "type1": "DIRAC",
+    "type2": "DIRAC",
+    "m1": 0.938,
+    "m2": 0.938,
+    "S": 1.0,
+    "L": 0,
+    "J": 1.0,
+    "I": 0,
+    "t1": 0.5,
+    "t2": 0.5
+  },
+  "basis": {
+    "type": "GEM",
+    "nmax": 20,
+    "rmax": 30.0,
+    "rmin": 0.1,
+    "theta": 5
+  },
+  "print": {
+    "pot": "false",
+    "wfn": "false"
+  }
+}

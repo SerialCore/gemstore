@@ -7,6 +7,7 @@
 #include <gemstore/parse.h>
 #include <gemstore/input.h>
 #include <gemstore/types.h>
+#include <gemstore/model/cscale.h>
 
 #include "cJSON.h"
 
@@ -527,6 +528,11 @@ static void parse_basis_section(const cJSON *root, argsInput_t *input)
         input->nmax = read_number_item(basis_json, "nmax")->valueint;
         input->rmax = read_number_item(basis_json, "rmax")->valuedouble;
         input->rmin = read_number_item(basis_json, "rmin")->valuedouble;
+        input->theta = read_number_or(basis_json, "theta", 0.0);
+    }
+    else if (cJSON_GetObjectItemCaseSensitive(basis_json, "theta") != NULL) {
+        fprintf(stderr, "Error: basis.theta is a GEM field.\n");
+        exit(1);
     }
     else if (input->basis == BASIS_SHO) {
         input->nmax = read_number_item(basis_json, "nmax")->valueint;
@@ -601,6 +607,12 @@ void parse_input_file(const char *filename, argsInput_t *input)
         parse_system_section(root, input);
         parse_print_section(root, input);
     }
+    if (cJSON_GetObjectItemCaseSensitive(root, "scale") != NULL) {
+        fprintf(stderr, "Error: put theta on the GEM basis. There is no scale object.\n");
+        exit(1);
+    }
+    /* theta 0, or a GEM file that omits it, stays on the real drivers. */
+    if (input->theta != 0.0) csm_check(input);
 
     cJSON_Delete(root);
     free(json_text);

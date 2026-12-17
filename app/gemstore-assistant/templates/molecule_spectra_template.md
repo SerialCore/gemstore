@@ -45,7 +45,7 @@ The parameter file holds OBE couplings and `cc1`, `cc2`, `eta`. Write those thre
 - `system.type`: `MOLECUL2`
 - `model.type`: `OBESTAT`
 - `model.param`: `OBESTAT_CUSTOM` (requires `model.file`)
-- `basis.type`: `GEM` (`nmax`, `rmax`, `rmin`)
+- `basis.type`: `GEM` (`nmax`, `rmax`, `rmin`; optional `theta` in degrees)
 - `print.pot`, `print.wfn`: `"true"` or `"false"`
 - `type1`, `type2`: `DIRAC` (baryon 1/2), `SPIN32` (elastic baryon 3/2), `VECTOR` (1− meson), `PSEUDOSCALAR` (elastic 0− or 0+)
 
@@ -151,6 +151,22 @@ CLI prints `Mass`, `Ebind = Mass − (m1+m2)`, `RMS`. Negative `Ebind` with RMS 
 - `"print":{"pot":"true"}` writes three pair blocks in `<project>.pot.dat`.
 - Run from `test/Spectra-Molecule3/` so relative pair files resolve. Use a distinct `project` per scan.
 - A nested pair may be `YUKAWA`, `EFTCONT`, or `HALQCD` instead of `OBESTAT`. Those models do not take `cc`, `eta`, or `iso`. `YUKAWA_MT13` needs no file. `YUKAWA_CUSTOM` uses the same `terms` file as two-body Yukawa. Example: `test/Spectra-Yukawa/nnn_yukawa.json`. `EFTCONT_CUSTOM` uses `Ca` and `Rc`, or one such object per \(t_{ij}\). Example: `test/Spectra-EFT/`. `HALQCD_CUSTOM` uses `V0`, `Vsig`, and `VT`, or one such object per \(t_{ij}\). Example: `test/Spectra-HALQCD/`. Each recoupled \(t_{ij}\) loads its own block.
+
+## Complex scaling
+
+Optional `basis.theta` on `GEM`, in degrees. One file, one angle. The missing value is 0 and stays on the real drivers.
+
+```json
+"basis": { "type": "GEM", "nmax": 20, "rmax": 10.0, "rmin": 0.1, "theta": 20 }
+```
+
+A nonzero `theta` uses \(H(\theta)=\sum_i m_i+e^{-2i\theta}T+V(r e^{i\theta})\) on the real GEM basis. Masses are not scaled. Both Jacobi momenta share the angle. The overlap stays real. Width is \(\Gamma=-2\mathrm{Im}(E)\).
+
+Allowed models are `OBESTAT`, `YUKAWA`, and `EFTCONT`. Nonzero `theta` rejects `HALQCD`. `MOLECUL3` still needs `HYBRID`. \(|\theta|<90^\circ\) for Yukawa and OBE. \(|\theta|<45^\circ\) if the two-body model or any pair is `EFTCONT`. Negative `theta` is allowed inside that bound. A nonzero angle is `SPECTRA` for `MOLECUL2` or `MOLECUL3` only. `SHO` rejects the field. Do not invent `TASK_SPECTCSM`, `BASIS_CSM`, or a `scale` object. Put each angle in its own file. Examples: `test/Spectra-CSM/`.
+
+`print.pot` still writes the unscaled real potential. `print.wfn` `"true"` writes `# i re im`. Three-body also writes `<project>.basis.dat`, and the coefficients are the full basis. The complex `<project>.state.json` has root `theta` and `threshold`. Each state has `index`, `mass`, `mass_im`, `ebind`, `ebind_im`, `width` (GeV), `coeff_re`, `coeff_im`. No RMS. `ebind` is \(\mathrm{Re}(M)\) minus \(m_1+m_2\) or \(m_1+m_2+m_3\). The terminal width column is MeV.
+
+The complex-symmetric matrix is LAPACK `ZGEEV`. A bound pole stays at \(\mathrm{Im}(E)\approx 0\). For \(\theta>0\) the continuum has negative imaginary energy. The shipped attractive contact `dd_bind` (\(C_a=+120\) MeV, \(R_c=1\) fm, \(DD\) masses, `nmax` 20) is stable through \(30^\circ\). That \(C_a\) is not the Yuan–Liu LEC.
 
 ## Yukawa (`YUKAWA`)
 

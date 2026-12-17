@@ -17,12 +17,11 @@
 #include <gemstore/model/eftmodel.h>
 #include <gemstore/model/halmodel.h>
 #include <gemstore/model/giradial.h>
+#include <gemstore/model/cscale.h>
 
 #include <gemstore/basis/basis.h>
 #include <gemstore/basis/channel.h>
 #include <gemstore/basis/orbit.h>
-
-#include <math.h>
 
 #include <gemstore/math/kinemtc.h>
 #include <gemstore/math/spinang.h>
@@ -31,6 +30,7 @@
 #include <gemstore/math/eigen.h>
 #include <gemstore/math/matrix.h>
 #include <gemstore/math/integral.h>
+#include <gemstore/math/cintegral.h>
 
 #include <gemstore/param/argset.h>
 #include <gemstore/thread.h>
@@ -38,6 +38,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <complex.h>
 
 #define MOL3_NOP 9
 #define MOL3_ISO_K 4
@@ -88,6 +89,11 @@ typedef struct mol3_job {
     matrix_t Vss[3];
     matrix_t Vt[3];
     matrix_t rmsr[3];
+    double theta; /* radians; 0 keeps the real potential matrices */
+    csm_rad_t rad[3][MOL3_ISO_K][3];
+    cmatrix_t CVc[3];
+    cmatrix_t CVss[3];
+    cmatrix_t CVt[3];
 } mol3_job_t;
 
 static int mol3_triangle(double a, double b, double c)
@@ -186,6 +192,17 @@ static double mol3_inte_v(double b11, int n, basis_3b qf, basis_3b qi, void *ctx
         return 0.0;
     }
     return integral_exp_rn(iv->pot, b11, n, iv->ctx);
+}
+
+/* ctx is csm_rad_t. c is the pair chart, 1..3. qf and qi are unused. */
+static double complex mol3_inte_v_c(double b11, int n, basis_3b qf, basis_3b qi, void *ctx, int c)
+{
+    (void)qf;
+    (void)qi;
+    if (c < 1 || c > 3) {
+        return 0.0;
+    }
+    return integral_exp_rn_c(csm_radial, b11, n, ctx);
 }
 
 /* ---------- isospin recoupling ---------- */
@@ -981,6 +998,8 @@ static void getmfi(void *args)
     for (int ni = 0; ni < job->qnlist_full.len_list; ni++) {
         double nfi = 0.0;
         double T[3] = {0}, Vc[3] = {0}, Vss[3] = {0}, Vt[3] = {0}, rmsr[3] = {0};
+        complex Zc[3] = {0}, Zss[3] = {0}, Zt[3] = {0};
+        int scaled = (job->theta != 0.0);
 
         /* Isospin is per rearrangement component. Charts of one basis
          * vector are different coupling schemes, so a single factor from
@@ -1018,20 +1037,36 @@ static void getmfi(void *args)
                         if (fabs(w) < 1e-16) {
                             continue;
                         }
-                        iv.ctx = ker->ctx;
-                        iv.pot = ker->vc;
-                        Vc[p] += w * inteVcenPartA(tir_cent, *scp, qf, qi, mol3_inte_v, &iv, c);
-                        if (ker->vss != NULL) {
-                            iv.pot = ker->vss;
-                            Vss[p] += w * inteVcenPartA(tir_cent,
-                                job->scdk[3 + p][mapf1][mapf2][mapi1][mapi2],
-                                qf, qi, mol3_inte_v, &iv, c);
+                        if (scaled) {
+                            Zc[p] += w * inteVcenPartC(tir_cent, *scp, qf, qi,
+                                mol3_inte_v_c, &job->rad[p][k][0], c);
+                            if (ker->vss != NULL) {
+                                Zss[p] += w * inteVcenPartC(tir_cent,
+                                    job->scdk[3 + p][mapf1][mapf2][mapi1][mapi2],
+                                    qf, qi, mol3_inte_v_c, &job->rad[p][k][1], c);
+                            }
+                            if (job->varg.has_vt[p] && ker->vt != NULL) {
+                                Zt[p] += w * inteVcenPartC(t1r_tens,
+                                    job->scdk[6 + p][mapf1][mapf2][mapi1][mapi2],
+                                    qf, qi, mol3_inte_v_c, &job->rad[p][k][2], c);
+                            }
                         }
-                        if (job->varg.has_vt[p] && ker->vt != NULL) {
-                            iv.pot = ker->vt;
-                            Vt[p] += w * inteVcenPartA(t1r_tens,
-                                job->scdk[6 + p][mapf1][mapf2][mapi1][mapi2],
-                                qf, qi, mol3_inte_v, &iv, c);
+                        else {
+                            iv.ctx = ker->ctx;
+                            iv.pot = ker->vc;
+                            Vc[p] += w * inteVcenPartA(tir_cent, *scp, qf, qi, mol3_inte_v, &iv, c);
+                            if (ker->vss != NULL) {
+                                iv.pot = ker->vss;
+                                Vss[p] += w * inteVcenPartA(tir_cent,
+                                    job->scdk[3 + p][mapf1][mapf2][mapi1][mapi2],
+                                    qf, qi, mol3_inte_v, &iv, c);
+                            }
+                            if (job->varg.has_vt[p] && ker->vt != NULL) {
+                                iv.pot = ker->vt;
+                                Vt[p] += w * inteVcenPartA(t1r_tens,
+                                    job->scdk[6 + p][mapf1][mapf2][mapi1][mapi2],
+                                    qf, qi, mol3_inte_v, &iv, c);
+                            }
                         }
                     }
                 }
@@ -1045,6 +1080,11 @@ static void getmfi(void *args)
             job->Vss[p].value[nf][ni] = Vss[p];
             job->Vt[p].value[nf][ni] = Vt[p];
             job->rmsr[p].value[nf][ni] = rmsr[p];
+            if (scaled) {
+                job->CVc[p].value[nf][ni] = Zc[p];
+                job->CVss[p].value[nf][ni] = Zss[p];
+                job->CVt[p].value[nf][ni] = Zt[p];
+            }
         }
     }
 }
@@ -1068,13 +1108,25 @@ static void mol3_addH(matrix_t *H, const matrix_t *vt, const matrix_t *M, matrix
 
 void mol3_hybrid_GEM(const argsInput_t *args_input,
     array_t *e_out, matrix_t *v_out, matrix_t *n_out,
-    array_t *rms12, array_t *rms13, array_t *rms23)
+    array_t *rms12, array_t *rms13, array_t *rms23,
+    csm_spectrum_t *csm)
 {
     mol3_job_t job = {0};
     matrix_t *mats[16];
     matrix_t vt, temp, Hfi, ut;
     double mtot;
     int nbas, nsp, nmats, nkeep;
+    int scaled;
+
+    scaled = (args_input->theta != 0.0);
+    if (scaled) {
+        if (csm == NULL) {
+            fprintf(stderr, "Error: MOLECUL3 complex scaling needs a spectrum buffer.\n");
+            exit(1);
+        }
+        csm_check(args_input);
+        job.theta = args_input->theta * M_PI / 180.0;
+    }
 
     mol3_load_pairs(args_input, &job.varg);
     mol3_basis_build(args_input, &job.qnlist_spfy, &job.qnlist_full);
@@ -1105,10 +1157,35 @@ void mol3_hybrid_GEM(const argsInput_t *args_input,
     for (int i = 0; i < nmats; i++) {
         *mats[i] = matrix_init(nbas, nbas);
     }
+    if (scaled) {
+        printf("  Complex scaling theta: %.6f deg\n", args_input->theta);
+        for (int p = 0; p < 3; p++) {
+            model_type_t kind = args_input->mol3_pairs[p].model;
+            job.CVc[p] = cmatrix_init(nbas, nbas);
+            job.CVss[p] = cmatrix_init(nbas, nbas);
+            job.CVt[p] = cmatrix_init(nbas, nbas);
+            for (int k = 0; k < job.varg.n_tp[p]; k++) {
+                for (int piece = 0; piece < 3; piece++) {
+                    csm_rad_t *rad = &job.rad[p][k][piece];
+                    rad->theta = job.theta;
+                    rad->model = kind;
+                    rad->piece = piece;
+                    rad->inner = job.varg.ker[p][k].ctx;
+                }
+            }
+        }
+    }
 
     thread_load(getmfi, &job, nbas, getNumCores());
     for (int i = 0; i < nmats; i++) {
         matrix_symmetrize(mats[i]);
+    }
+    if (scaled) {
+        for (int p = 0; p < 3; p++) {
+            cmatrix_symmetrize(&job.CVc[p]);
+            cmatrix_symmetrize(&job.CVss[p]);
+            cmatrix_symmetrize(&job.CVt[p]);
+        }
     }
 
     nkeep = matrix_orthogonal(&job.Nfi, 1e-8, &vt);
@@ -1119,6 +1196,7 @@ void mol3_hybrid_GEM(const argsInput_t *args_input,
     printf("  overlap rank: %d / %d\n", nkeep, nbas);
     fflush(stdout);
 
+    if (!scaled) {
     temp = matrix_init(nkeep, nkeep);
     Hfi = matrix_init(nkeep, nkeep);
     mtot = args_input->m1 + args_input->m2 + args_input->m3;
@@ -1161,8 +1239,17 @@ void mol3_hybrid_GEM(const argsInput_t *args_input,
         *n_out = matrix_init(nbas, nbas);
         matrix_copy(&job.Nfi, n_out);
     }
+    }
+    else {
+        mol3_csm_diagonalize(args_input, &vt, &job.Nfi, job.T,
+            job.CVc, job.CVss, job.CVt, csm);
+        if (n_out != NULL) {
+            *n_out = matrix_init(nbas, nbas);
+            matrix_copy(&job.Nfi, n_out);
+        }
+    }
 
-    if (v_out != NULL && args_input->print_wfn) {
+    if (!scaled && v_out != NULL && args_input->print_wfn) {
         char path[280];
         sprintf(path, "%s.basis.dat", args_input->project);
         FILE *bf = fopen(path, "w");
@@ -1188,6 +1275,33 @@ void mol3_hybrid_GEM(const argsInput_t *args_input,
             fclose(wf);
         }
     }
+    if (scaled && args_input->print_wfn) {
+        char path[280];
+        FILE *bf;
+        sprintf(path, "%s.basis.dat", args_input->project);
+        bf = fopen(path, "w");
+        if (bf) {
+            fprintf(bf, "# i  c  nrho nlam lrho llam L  sij  jl  tij  T  coe\n");
+            for (int i = 0; i < nbas; i++) {
+                basis_3b q = job.qnlist_full.qnum[i][0];
+                fprintf(bf, "%d  %d  %d %d  %d %d %d  %.1f  %.1f  %.1f  %.1f  %.6f\n",
+                    i, q.c, q.nrho, q.nlam, q.lrho, q.llam, q.L, q.sij, q.jl, q.tij, q.T, q.coe);
+            }
+            fclose(bf);
+        }
+        for (int n = 0; n < nkeep; n++) {
+            FILE *wf;
+            sprintf(path, "%s.wfn.%d.dat", args_input->project, n + 1);
+            wf = fopen(path, "w");
+            if (!wf) continue;
+            fprintf(wf, "# i re im\n");
+            for (int i = 0; i < nbas; i++) {
+                fprintf(wf, "%d  %.16e  %.16e\n", i,
+                    creal(csm->evec.value[n][i]), cimag(csm->evec.value[n][i]));
+            }
+            fclose(wf);
+        }
+    }
 
     mol3_iso_cache_free(&job, nsp);
     for (int op = 0; op < MOL3_NOP; op++) {
@@ -1202,9 +1316,18 @@ void mol3_hybrid_GEM(const argsInput_t *args_input,
     free(job.mlsj);
     bases_3b_free(&job.qnlist_spfy);
     bases_3b_free(&job.qnlist_full);
-    matrix_free(&temp);
     matrix_free(&vt);
-    matrix_free(&Hfi);
+    if (!scaled) {
+        matrix_free(&temp);
+        matrix_free(&Hfi);
+    }
+    else {
+        for (int p = 0; p < 3; p++) {
+            cmatrix_free(&job.CVc[p]);
+            cmatrix_free(&job.CVss[p]);
+            cmatrix_free(&job.CVt[p]);
+        }
+    }
     for (int i = 0; i < nmats; i++) {
         matrix_free(mats[i]);
     }

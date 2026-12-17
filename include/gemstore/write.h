@@ -9,6 +9,7 @@
 
 #include <gemstore/input.h>
 #include <gemstore/math/matrix.h>
+#include <gemstore/math/cmatrix.h>
 #include <gemstore/model/bagmodel.h>
 #include <gemstore/model/qmcmodel.h>
 #include <gemstore/model/cdecay.h>
@@ -24,6 +25,11 @@ int write_baryon_spectra(const argsInput_t *input, const array_t *mass, const ma
 /* Write three-body molecule spectra: mass, Ebind, pair RMS, eigenvectors. */
 int write_mol3_spectra(const argsInput_t *input, const array_t *mass, const matrix_t *vector,
     const array_t *rms12, const array_t *rms13, const array_t *rms23, double threshold, int len);
+
+/* Complex-scaled spectrum. theta is degrees. width is -2 Im(mass), in GeV.
+ * Coefficients are coeff_re and coeff_im. There is no rms. */
+int write_csm_spectra(const argsInput_t *input, const carray_t *eval,
+    const cmatrix_t *evec, double threshold);
 
 /* Write bag spectra. matter is NULL for a vacuum bag and set for QMC. */
 int write_bag_spectra(const argsInput_t *input, const bag_mit_t *state, int nstate, const char *order, const qmc_matter_t *matter);

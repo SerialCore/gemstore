@@ -300,6 +300,141 @@ int write_mol3_spectra(const argsInput_t *input, const array_t *mass, const matr
     return state;
 }
 
+int write_csm_spectra(const argsInput_t *input, const carray_t *eval,
+    const cmatrix_t *evec, double threshold)
+{
+    FILE *pf;
+    cJSON *root = NULL;
+    cJSON *states = NULL;
+    char *json_text = NULL;
+    int state = 0;
+    int n, d, ncol;
+    char path[267];
+    double *re = NULL;
+    double *im = NULL;
+
+    if (input == NULL || eval == NULL || eval->value == NULL
+        || evec == NULL || evec->value == NULL || eval->len <= 0) {
+        fprintf(stderr, "Error: Invalid input parameters to write_csm_spectra()\n");
+        return 0;
+    }
+
+    sprintf(path, "%s%s", input->project, ".state.json");
+    pf = fopen(path, "w");
+    if (pf == NULL) {
+        fprintf(stderr, "Error: Cannot open file %s for writing\n", path);
+        return 0;
+    }
+
+    root = cJSON_CreateObject();
+    if (root == NULL) {
+        fprintf(stderr, "Error: Cannot allocate JSON root for %s\n", path);
+        fclose(pf);
+        return 0;
+    }
+
+    cJSON_AddNumberToObject(root, "theta", input->theta);
+    cJSON_AddNumberToObject(root, "threshold", threshold);
+    states = cJSON_AddArrayToObject(root, "states");
+    if (states == NULL) {
+        fprintf(stderr, "Error: Cannot allocate states array for %s\n", path);
+        cJSON_Delete(root);
+        fclose(pf);
+        return 0;
+    }
+
+    ncol = evec->col;
+    if (ncol > 0) {
+        re = (double *)malloc((size_t)ncol * sizeof(double));
+        im = (double *)malloc((size_t)ncol * sizeof(double));
+        if (re == NULL || im == NULL) {
+            fprintf(stderr, "Error: Cannot allocate coefficient buffers for %s\n", path);
+            free(re);
+            free(im);
+            cJSON_Delete(root);
+            fclose(pf);
+            return 0;
+        }
+    }
+
+    for (n = 0; n < eval->len; n++) {
+        cJSON *state_obj = cJSON_CreateObject();
+        cJSON *coeff_re = NULL;
+        cJSON *coeff_im = NULL;
+        double mass = creal(eval->value[n]);
+        double mass_im = cimag(eval->value[n]);
+
+        if (state_obj == NULL) {
+            fprintf(stderr, "Error: Cannot allocate state JSON for %s\n", path);
+            free(re);
+            free(im);
+            cJSON_Delete(root);
+            fclose(pf);
+            return 0;
+        }
+
+        for (d = 0; d < ncol; d++) {
+            re[d] = creal(evec->value[n][d]);
+            im[d] = cimag(evec->value[n][d]);
+        }
+        if (ncol > 0) {
+            coeff_re = cJSON_CreateDoubleArray(re, ncol);
+            coeff_im = cJSON_CreateDoubleArray(im, ncol);
+        }
+        else {
+            coeff_re = cJSON_CreateArray();
+            coeff_im = cJSON_CreateArray();
+        }
+        if (coeff_re == NULL || coeff_im == NULL) {
+            cJSON_Delete(coeff_re);
+            cJSON_Delete(coeff_im);
+            cJSON_Delete(state_obj);
+            fprintf(stderr, "Error: Cannot allocate coefficient JSON for %s\n", path);
+            free(re);
+            free(im);
+            cJSON_Delete(root);
+            fclose(pf);
+            return 0;
+        }
+
+        cJSON_AddNumberToObject(state_obj, "index", n + 1);
+        cJSON_AddNumberToObject(state_obj, "mass", mass);
+        cJSON_AddNumberToObject(state_obj, "mass_im", mass_im);
+        cJSON_AddNumberToObject(state_obj, "ebind", mass - threshold);
+        cJSON_AddNumberToObject(state_obj, "ebind_im", mass_im);
+        cJSON_AddNumberToObject(state_obj, "width", -2.0 * mass_im);
+        cJSON_AddItemToObject(state_obj, "coeff_re", coeff_re);
+        cJSON_AddItemToObject(state_obj, "coeff_im", coeff_im);
+        cJSON_AddItemToArray(states, state_obj);
+    }
+
+    json_text = cJSON_Print(root);
+    if (json_text == NULL) {
+        fprintf(stderr, "Error: Cannot serialize JSON output for %s\n", path);
+        free(re);
+        free(im);
+        cJSON_Delete(root);
+        fclose(pf);
+        return 0;
+    }
+    if (fputs(json_text, pf) == EOF) {
+        fprintf(stderr, "Error: Failed writing JSON output to %s\n", path);
+        free(re);
+        free(im);
+        cJSON_Delete(root);
+        free(json_text);
+        fclose(pf);
+        return 0;
+    }
+
+    state = fclose(pf) == 0 ? 1 : 0;
+    free(re);
+    free(im);
+    cJSON_Delete(root);
+    free(json_text);
+    return state;
+}
+
 int write_bag_spectra(const argsInput_t *input, const bag_mit_t *state, int nstate, const char *order, const qmc_matter_t *matter)
 {
     if (input == NULL || state == NULL || nstate < 1) {

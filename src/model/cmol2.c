@@ -19,12 +19,15 @@
 #include <gemstore/math/soc.h>
 #include <gemstore/math/eigen.h>
 #include <gemstore/math/matrix.h>
+#include <gemstore/math/cmatrix.h>
 #include <gemstore/math/integral.h>
+#include <gemstore/math/cintegral.h>
 #include <gemstore/input.h>
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <complex.h>
 
 static int mol2_triangle(double a, double b, double c)
 {
@@ -596,4 +599,237 @@ void mol2_halqcd_GEM(const argsInput_t *args_input, const argsHALModel_t *args_m
     free(basis);
     matrix_free(&Hfi);
     matrix_free(&Nfi);
+}
+
+/*=======================Complex Scaling=======================*/
+
+/* piece 0 is the rest mass. piece 1 is p²/(2μ). OCent is read at call
+ * time, because the channel loop overwrites it. */
+typedef struct mol2_csm_kin {
+    double mi;
+    double mj;
+    const double *cent;
+    int piece;
+} mol2_csm_kin_t;
+
+static double mol2_csm_kin(double p, void *ctx)
+{
+    const mol2_csm_kin_t *k = (const mol2_csm_kin_t *)ctx;
+    double cent = (k->cent != NULL) ? *k->cent : 1.0;
+    double mu;
+
+    if (k->piece == 0) return cent * (k->mi + k->mj);
+    if (k->mi <= 0.0 || k->mj <= 0.0) return 0.0;
+    mu = k->mi * k->mj / (k->mi + k->mj);
+    return cent * p * p / (2.0 * mu);
+}
+
+void mol2_csm_GEM(const argsInput_t *input, csm_spectrum_t *spec, matrix_t *n_out)
+{
+    int nmax, nch, ntot, a, b, i, j;
+    int has_vss, has_vt;
+    int Lch[MOL2_CHMAX];
+    double Sch[MOL2_CHMAX];
+    double J, s1, s2, kss, theta;
+    double *cent = NULL;
+    argsOrbit_t *basis;
+    matrix_t mass, kin, overlap;
+    cmatrix_t vc, vss, vt;
+    mol2_csm_kin_t kinctx;
+    csm_rad_t rad_c, rad_s, rad_t;
+    argsOBEModel_t obe;
+    argsOBEModelDy_t obe_dyn = {0};
+    obe_pot_ctx_t obe_ctx;
+    argsYKWModel_t ykw;
+    argsYKWModelDy_t ykw_dyn = {0};
+    ykw_pot_ctx_t ykw_ctx;
+    argsEFTModel_t eft;
+    argsEFTModelDy_t eft_dyn = {0};
+    eft_pot_ctx_t eft_ctx;
+    const void *inner = NULL;
+    char name[8];
+
+    if (input == NULL || spec == NULL) {
+        fprintf(stderr, "Error: mol2_csm_GEM needs a spectrum.\n");
+        exit(1);
+    }
+    csm_check(input);
+    if (input->theta == 0.0) {
+        fprintf(stderr, "Error: mol2_csm_GEM is the scaled path. theta == 0 stays on the real driver.\n");
+        exit(1);
+    }
+
+    nmax = input->nmax;
+    J = input->J;
+    s1 = obe_leg_spin(input->type1);
+    s2 = obe_leg_spin(input->type2);
+    kss = obe_leg_ss_scale(input->type1) * obe_leg_ss_scale(input->type2);
+    theta = input->theta * M_PI / 180.0;
+    has_vss = (input->model != MODEL_EFTCONT);
+    has_vt = (input->model == MODEL_OBESTAT);
+
+    nch = mol2_build_channels(input, Lch, Sch, MOL2_CHMAX);
+    if (nch < 1) {
+        fprintf(stderr, "Error: no molecular partial waves couple to J=%.1f at L=%.0f",
+            J, input->L);
+        if (input->type1 == input->type2 && fabs(input->m1 - input->m2) < 1e-9) {
+            fprintf(stderr, " (identical-leg Fermi/Bose emptied the list)");
+        }
+        fprintf(stderr, ".\n");
+        exit(1);
+    }
+    ntot = nch * nmax;
+
+    if (input->model == MODEL_OBESTAT) {
+        obe = argsOBEModel_from(input, 0);
+        obe_dyn.mi = input->m1;
+        obe_dyn.mj = input->m2;
+        obe_ctx.model = &obe;
+        obe_ctx.dyn = &obe_dyn;
+        inner = &obe_ctx;
+        cent = &obe_dyn.OCent;
+    }
+    else if (input->model == MODEL_YUKAWA) {
+        ykw = argsYKWModel_from(input, 0);
+        ykw_dyn.mi = input->m1;
+        ykw_dyn.mj = input->m2;
+        ykw_ctx.model = &ykw;
+        ykw_ctx.dyn = &ykw_dyn;
+        inner = &ykw_ctx;
+        cent = &ykw_dyn.OCent;
+    }
+    else if (input->model == MODEL_EFTCONT) {
+        eft = argsEFTModel_from(input, 0);
+        eft_dyn.mi = input->m1;
+        eft_dyn.mj = input->m2;
+        eft_ctx.model = &eft;
+        eft_ctx.dyn = &eft_dyn;
+        inner = &eft_ctx;
+        cent = &eft_dyn.OCent;
+    }
+
+    printf("  Complex scaling theta: %.6f deg\n", input->theta);
+    printf("  Molecular channels (J=%.1f):", J);
+    for (a = 0; a < nch; a++) {
+        mol2_term_name(Lch[a], Sch[a], name, (int)sizeof(name));
+        printf("  %s", name);
+    }
+    printf("   (%d x %d GEM, complex scaling)\n", nch, nmax);
+    if (input->type1 == input->type2 && fabs(input->m1 - input->m2) < 1e-9) {
+        printf("  identical %s: (−1)^{L+(2s−S)+(2t−I)}=%s\n",
+            obe_leg_baryon(input->type1) ? "fermions" : "bosons",
+            obe_leg_baryon(input->type1) ? "−1" : "+1");
+    }
+
+    basis = (argsOrbit_t *)malloc((size_t)ntot * sizeof(argsOrbit_t));
+    for (a = 0; a < nch; a++) {
+        for (i = 0; i < nmax; i++) {
+            int ia = a * nmax + i;
+            basis[ia].n = i + 1;
+            basis[ia].l = Lch[a];
+            basis[ia].scale = getnu(i + 1, nmax, input->rmax, input->rmin);
+        }
+    }
+
+    mass = matrix_init(ntot, ntot);
+    kin = matrix_init(ntot, ntot);
+    overlap = matrix_init(ntot, ntot);
+    vc = cmatrix_init(ntot, ntot);
+    vss = cmatrix_init(ntot, ntot);
+    vt = cmatrix_init(ntot, ntot);
+    kinctx.mi = input->m1;
+    kinctx.mj = input->m2;
+    kinctx.cent = cent;
+    rad_c.theta = theta;
+    rad_c.model = input->model;
+    rad_c.piece = 0;
+    rad_c.inner = inner;
+    rad_s = rad_c;
+    rad_s.piece = 1;
+    rad_t = rad_c;
+    rad_t.piece = 2;
+
+    for (a = 0; a < nch; a++) {
+        for (b = 0; b < nch; b++) {
+            int same = (Lch[a] == Lch[b] && fabs(Sch[a] - Sch[b]) < 1e-10);
+            double ocent = operator_center_sl(s1, s2, Sch[a], Lch[a], s1, s2, Sch[b], Lch[b], J);
+            double osds = kss * operator_sdots_sl(s1, s2, Sch[a], Lch[a], s1, s2, Sch[b], Lch[b], J);
+            double otens = has_vt
+                ? kss * operator_tensor_sl(s1, s2, Sch[a], Lch[a], s1, s2, Sch[b], Lch[b], J)
+                : 0.0;
+
+            *cent = ocent;
+            if (input->model == MODEL_OBESTAT) {
+                obe_dyn.OSdS = osds;
+                obe_dyn.OTens = otens;
+            }
+            else if (input->model == MODEL_YUKAWA) {
+                ykw_dyn.OSdS = osds;
+            }
+
+            for (i = 0; i < nmax; i++) {
+                for (j = 0; j < nmax; j++) {
+                    int ia = a * nmax + i;
+                    int jb = b * nmax + j;
+                    double factor_r = 1.0 / sqrt(basis[ia].scale + basis[jb].scale);
+                    double factor_p = sqrt(4.0 * basis[ia].scale * basis[jb].scale
+                        / (basis[ia].scale + basis[jb].scale));
+
+                    if (same) {
+                        kinctx.piece = 0;
+                        mass.value[ia][jb] = integral_nlp_hamilton(GRnlp, mol2_csm_kin, factor_p,
+                            &basis[ia], &basis[jb], &kinctx);
+                        kinctx.piece = 1;
+                        kin.value[ia][jb] = integral_nlp_hamilton(GRnlp, mol2_csm_kin, factor_p,
+                            &basis[ia], &basis[jb], &kinctx);
+                        vc.value[ia][jb] = integral_nlr_hamilton_c(GRnlr, csm_radial, factor_r,
+                            &basis[ia], &basis[jb], &rad_c);
+                        if (has_vss) {
+                            vss.value[ia][jb] = integral_nlr_hamilton_c(GRnlr, csm_radial, factor_r,
+                                &basis[ia], &basis[jb], &rad_s);
+                        }
+                        overlap.value[ia][jb] = integral_nlr_overlap(GRnlr, factor_r,
+                            &basis[ia], &basis[jb]);
+                    }
+                    if (has_vt && fabs(otens) > 1e-14) {
+                        vt.value[ia][jb] = integral_nlr_hamilton_c(GRnlr, csm_radial, factor_r,
+                            &basis[ia], &basis[jb], &rad_t);
+                    }
+                }
+            }
+        }
+    }
+
+    matrix_symmetrize(&overlap);
+    mol2_csm_diagonalize(input, &mass, &kin, &vc,
+        has_vss ? &vss : NULL, has_vt ? &vt : NULL, &overlap, spec);
+
+    if (n_out != NULL) {
+        *n_out = matrix_init(overlap.row, overlap.col);
+        matrix_copy(&overlap, n_out);
+    }
+
+    if (input->print_wfn) {
+        for (i = 0; i < ntot; i++) {
+            char path[280];
+            FILE *wf;
+            sprintf(path, "%s.wfn.%d.dat", input->project, i + 1);
+            wf = fopen(path, "w");
+            if (!wf) continue;
+            fprintf(wf, "# i re im\n");
+            for (j = 0; j < ntot; j++) {
+                fprintf(wf, "%d  %.16e  %.16e\n", j,
+                    creal(spec->evec.value[i][j]), cimag(spec->evec.value[i][j]));
+            }
+            fclose(wf);
+        }
+    }
+
+    free(basis);
+    matrix_free(&mass);
+    matrix_free(&kin);
+    matrix_free(&overlap);
+    cmatrix_free(&vc);
+    cmatrix_free(&vss);
+    cmatrix_free(&vt);
 }

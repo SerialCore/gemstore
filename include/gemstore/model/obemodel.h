@@ -9,6 +9,8 @@
 
 #include <gemstore/param/argset.h>
 
+#include <complex.h>
+
 /* Static elastic OBE pair potential (MODEL_OBESTAT).
  *
  * Same limit as OBEPotential with StaticBaryon -> True (the library default):
@@ -78,6 +80,11 @@ double obe_tau_dot(double ti, double tj, double tij);
 
 /* Radial pieces without spin matrix elements: V = vc + vss (s1·s2) + vt S12. */
 void obe_radial(const argsOBEModel_t *model, double r, double *vc, double *vss, double *vt);
+
+/* Analytic continuation of obe_radial. z is already r exp(i theta).
+ * At theta = 0 this matches obe_radial to roundoff. double _Complex keeps
+ * this header from defining the I macro. */
+void obe_radial_c(const argsOBEModel_t *model, complex z, complex *vc, complex *vss, complex *vt);
 
 double OBEVt(double p, void *ctx);
 double OBEVc(double r, void *ctx);

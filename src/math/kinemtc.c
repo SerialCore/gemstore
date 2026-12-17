@@ -12,7 +12,7 @@
 #include <gemstore/basis/channel.h>
 
 #include <math.h>
-#include <stdio.h>
+#include <complex.h>
 
 /* n!!, n = 0..299, for the GEM normalization. */
 static const double factorial2[300] = {
@@ -1699,6 +1699,30 @@ double inteVcenPartA(txrp_vtype get_trxp_vtype, ckdk_scdk scdk, basis_3b qf, bas
 {
 	int i,j;
 	double p,sum;
+	double t[21];
+	int lent;
+
+	get_trxp_vtype(qf,qi,t,&lent,c);
+
+	sum=0;
+	for(i=0;i<scdk.len;i++)
+	{
+		p=scdk.coe[i];
+		for(j=0;j<lent;j++)
+		{
+			p*=pow(t[j],scdk.nfgh[i][j]);
+		}
+		p*=t[19]*t[20]*iv(t[18],scdk.nfgh[i][18],qf,qi,ctx,c);
+		sum+=p;
+	}
+	return sum;
+}
+
+/* Same loop as inteVcenPartA. iv returns a complex radial integral. */
+complex inteVcenPartC(txrp_vtype get_trxp_vtype, ckdk_scdk scdk, basis_3b qf, basis_3b qi, kin_radial_cfn iv, void *ctx, int c)
+{
+	int i,j;
+	complex p,sum;
 	double t[21];
 	int lent;
 

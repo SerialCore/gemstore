@@ -24,7 +24,10 @@ void entry_compute(const char* arg)
     print_input_parameters(&input);
 
     if (input.task == TASK_SPECTRA) {
-        if (input.system == SYSTEM_MESON) {
+        if (input.theta != 0.0) {
+            compute_spectra_csm(&input);
+        }
+        else if (input.system == SYSTEM_MESON) {
             if (input.basis != BASIS_GEM && input.basis != BASIS_SHO) {
                 fprintf(stderr, "SPECTRA meson compute supports: GEM, SHO basis\n");
                 exit(1);

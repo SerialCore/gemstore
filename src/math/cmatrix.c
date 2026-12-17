@@ -8,7 +8,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <math.h>
 #include <time.h>
 #include <complex.h>
 
@@ -39,6 +38,19 @@ cmatrix_t cmatrix_random(int row, int col)
 	}
 
 	return mat;
+}
+
+void cmatrix_symmetrize(cmatrix_t *mat)
+{
+	int i, j;
+
+	for (i = 0; i < mat->row; i++) {
+		for (j = i + 1; j < mat->col; j++) {
+			complex s = 0.5 * (mat->value[i][j] + mat->value[j][i]);
+			mat->value[i][j] = s;
+			mat->value[j][i] = s;
+		}
+	}
 }
 
 void cmatrix_inverse(const cmatrix_t *mat, cmatrix_t *imat)
@@ -119,111 +131,6 @@ void cmatrix_inverse(const cmatrix_t *mat, cmatrix_t *imat)
         free(aug[i]);
     }
     free(aug);
-}
-
-void cmatrix_inverse_lowertri(const cmatrix_t *mat, cmatrix_t *imat)
-{
-	if (mat->row != mat->col || imat->row != imat->col || mat->row != imat->row) {
-		printf("error_matrix_inverse_lowertri: dimension mismatch\n");
-		return;
-	}
-
-    int n = mat->row;
-    complex **Linv = (complex**)malloc(n * sizeof(complex*));
-    for (int i = 0; i < n; i++) Linv[i] = (complex*)malloc(n * sizeof(complex));
-
-    for (int i = 0; i < n; i++) {
-        /* initialize */
-        for (int j = 0; j < n; j++) Linv[i][j] = 0.0 + 0.0*I;
-
-		/* diagonal */
-        Linv[i][i] = 1.0 / mat->value[i][i];
-
-		/* lower triangle */
-        for (int j = i - 1; j >= 0; j--) {
-            complex sum = 0.0 + 0.0*I;
-            for (int k = j; k < i; k++)
-                sum += mat->value[i][k] * Linv[k][j];
-            Linv[i][j] = -sum / mat->value[i][i];
-        }
-
-		/* set upper triangle to zero */
-        for (int j = i + 1; j < n; j++)
-            Linv[i][j] = 0.0 + 0.0*I;
-    }
-
-	/* write back to imat */
-    for (int i = 0; i < n; i++)
-        for (int j = 0; j < n; j++)
-            imat->value[i][j] = Linv[i][j];
-
-    for (int i = 0; i < n; i++) free(Linv[i]);
-    free(Linv);
-}
-
-void cmatrix_cholesky_decomp(const cmatrix_t *matS, cmatrix_t *matL)
-{
-	if (matS->row != matS->col || matL->row != matL->col || matS->row != matL->row) {
-        printf("error_matrix_cholesky_decomp: dimension mismatch\n");
-        return;
-    }
-
-    int n = matS->row;
-    complex **L = (complex**)malloc(n * sizeof(complex*));
-    for (int i = 0; i < n; i++) L[i] = (complex*)malloc(n * sizeof(complex));
-
-    const double eps = 1e-12;
-
-	/* Hermitianlize */
-	for (int i = 0; i < n; i++) {
-    	for (int j = 0; j < i; j++) {
-        	complex avg = 0.5 * (matS->value[i][j] + conj(matS->value[j][i]));
-        	matS->value[i][j] = avg;
-        	matS->value[j][i] = conj(avg);
-    	}
-    	matS->value[i][i] = creal(matS->value[i][i]) + 0.0*I;
-	}
-
-    for (int i = 0; i < n; i++) {
-        /* lower triangle */
-        for (int j = 0; j < i; j++) {
-            complex sum = 0.0 + 0.0*I;
-            for (int k = 0; k < j; k++)
-                sum += L[i][k] * conj(L[j][k]);
-            L[i][j] = (matS->value[i][j] - sum) / L[j][j];
-        }
-
-        /* diagonal */
-        complex sum = 0.0 + 0.0*I;
-        for (int k = 0; k < i; k++)
-            sum += L[i][k] * conj(L[i][k]);
-
-        complex diag_val = matS->value[i][i] - sum;
-
-		/* define tolerance  */
-        double real_part = creal(diag_val);
-        double imag_part = cimag(diag_val);
-        if (real_part <= 0.0 || fabs(imag_part) > eps) {
-            fprintf(stderr, "Cholesky failed at i=%d: real=%g, imag=%g\n", 
-                    i, real_part, imag_part);
-            exit(1);
-        }
-
-		/* only use real part of diagonal elements */
-        L[i][i] = csqrt(real_part);
-
-        /* upper triangle to zero */
-        for (int j = i + 1; j < n; j++)
-            L[i][j] = 0.0 + 0.0*I;
-    }
-
-    /* write back */
-    for (int i = 0; i < n; i++)
-        for (int j = 0; j < n; j++)
-            matL->value[i][j] = L[i][j];
-
-    for (int i = 0; i < n; i++) free(L[i]);
-    free(L);
 }
 
 void cmatrix_transpose(const cmatrix_t *mat, cmatrix_t *tmat)

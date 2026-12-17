@@ -9,6 +9,7 @@
 
 #include <gemstore/input.h>
 #include <gemstore/math/matrix.h>
+#include <gemstore/model/cscale.h>
 
 /* Three-body molecular GEM, SYSTEM_MOLECUL3 + MODEL_HYBRID.
  * Each pair is OBESTAT, YUKAWA, EFTCONT, or HALQCD (or another radial kernel
@@ -27,9 +28,12 @@
  * ρ-chart, plus |c_a⟩+εP|c_a⟩ on the other two charts (ε=−1 fermion,
  * +1 boson; P exchanges the pair, ρ→−ρ). Distinguishable legs:
  * independent charts.
- * Overcomplete N is pruned, then H' u = E u. Eigenvalues are the mass. */
+ * Overcomplete N is pruned, then H' u = E u. Eigenvalues are the mass.
+ * input->theta == 0 ignores csm and keeps this real path.
+ * input->theta != 0 fills csm and does not write RMS. e_out may be NULL. */
 void mol3_hybrid_GEM(const argsInput_t *args_input,
     array_t *e_out, matrix_t *v_out, matrix_t *n_out,
-    array_t *rms12, array_t *rms13, array_t *rms23);
+    array_t *rms12, array_t *rms13, array_t *rms23,
+    csm_spectrum_t *csm);
 
 #endif
